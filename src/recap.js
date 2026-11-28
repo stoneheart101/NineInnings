@@ -319,17 +319,17 @@ export function recapClose(game) {
   return forfeitCall(game?.result) || callLine(game?.result)
 }
 
-function sideNames(result, teamId) {
-  const names = []
+function sideMarks(result, teamId, tone) {
+  const marks = []
   const side = result?.away?.team_id === teamId ? result.away : result?.home?.team_id === teamId ? result.home : null
   const team = clean(side?.name)
-  if (team) names.push(team)
+  if (team) marks.push({ name: team, tone, kind: 'team' })
   for (const row of Array.isArray(result?.lines) ? result.lines : []) {
     if (row?.team_id !== teamId) continue
     const name = clean(row?.name)
-    if (name) names.push(name)
+    if (name) marks.push({ name, tone, kind: 'kid', playerId: row.player_id || '' })
   }
-  return names
+  return marks
 }
 
 export function recapMarks(game, myTeamId) {
@@ -340,10 +340,7 @@ export function recapMarks(game, myTeamId) {
   const mineId = myTeamId === awayId || myTeamId === homeId ? myTeamId : ''
   if (!mineId) return []
   const foeId = mineId === awayId ? homeId : awayId
-  const marks = []
-  for (const name of sideNames(result, mineId)) marks.push({ name, tone: 'mine' })
-  for (const name of sideNames(result, foeId)) marks.push({ name, tone: 'foe' })
-  return marks
+  return [...sideMarks(result, mineId, 'mine'), ...sideMarks(result, foeId, 'foe')]
 }
 
 function boundary(text, index) {
@@ -359,7 +356,12 @@ export function recapPieces(text, marks) {
     const tone = mark?.tone === 'mine' || mark?.tone === 'foe' ? mark.tone : ''
     if (!tone || name.length < 2 || seen.has(`${tone}:${name}`)) continue
     seen.add(`${tone}:${name}`)
-    list.push({ name, tone })
+    list.push({
+      name,
+      tone,
+      kind: mark?.kind === 'kid' ? 'kid' : 'team',
+      playerId: mark?.playerId || '',
+    })
   }
   list.sort((left, right) => right.name.length - left.name.length || left.name.localeCompare(right.name))
   const upper = source.toUpperCase()
@@ -383,7 +385,12 @@ export function recapPieces(text, marks) {
     }
     if (hit) {
       flush()
-      pieces.push({ text: source.slice(index, index + hit.name.length), tone: hit.tone })
+      pieces.push({
+        text: source.slice(index, index + hit.name.length),
+        tone: hit.tone,
+        kind: hit.kind,
+        playerId: hit.playerId,
+      })
       index += hit.name.length
     } else {
       plain += source[index]

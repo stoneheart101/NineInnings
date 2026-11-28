@@ -19,7 +19,7 @@ import { openChores } from '../chores.js'
 import { commissionerActions } from '../commissioner.js'
 import { filledNine, filledOrder } from '../nine.js'
 import { WHY, deleteReason, scrimmageReason } from '../why.js'
-import { bidLabel, coverDue, raiseCost, raiseDue, recruitPrice, standingDue } from '../recruit-price.js'
+import { bidLabel, raiseLabel, recruitPrice } from '../recruit-price.js'
 import { coachesWaiting, compareRecruits, highBidNote, leaveLabel, tryoutWaitLine } from '../recruit-board.js'
 import { heldPurse } from '../held-purse.js'
 import { placeLine, rewardLine, rewardVersions, rewardsReady, sideOf } from '../game-purse.js'
@@ -240,9 +240,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     host.append(box)
     const deleting = Boolean(state.confirmDelete && season && season.commissioner_id === state.userId)
     if (deleting) deletePopup(season)
-    const covering = state.coverKid && (state.kids || []).find((kid) => kid.id === state.coverKid)
-    if (covering) coverPopup(covering)
-    else if (!deleting && visible !== 'draft') presentKid()
+    else if (visible !== 'draft') presentKid()
   }
 
   function presentKid() {
@@ -999,7 +997,12 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
   }
 
   function highBidLine(bid) {
-    return `HIGH BID ${counted(Number(bid.reputation_bid) || 0, 'REPUTATION', 'REPUTATION')} · ${counted(Number(bid.bottlecap_bid) || 0, 'BOTTLECAP', 'BOTTLECAPS')}`
+    return `HIGH BID ${Number(bid.bottlecap_bid) || 0} BC`
+  }
+
+  function bidPurse(price, caps) {
+    if (!price || !Number.isInteger(caps) || caps < 0) return null
+    return { reputation: 1, bottlecaps: caps }
   }
 
   function recruitReason(kid) {
@@ -1011,10 +1014,8 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     if (!price || !team) return 'THE PRICE DID NOT LOAD'
     const bid = openBid(kid)
     if (offerFor(bid, team.id)) return ''
-    const standing = bid
-      ? { reputation: Number(bid.reputation_bid) || 0, bottlecaps: Number(bid.bottlecap_bid) || 0 }
-      : null
-    if (!canPay(team, standingDue(price, standing))) return 'CANNOT AFFORD THIS KID'
+    const caps = bid ? Math.max(price.bottlecaps, Number(bid.bottlecap_bid) || 0) : price.bottlecaps
+    if (!canPay(team, bidPurse(price, caps))) return 'CANNOT AFFORD THIS KID'
     return ''
   }
 
@@ -1089,47 +1090,27 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       return card
     }
     const price = coachPrice(kid)
-    const standing = {
-      reputation: Number(bid.reputation_bid) || 0,
-      bottlecaps: Number(bid.bottlecap_bid) || 0,
-    }
-    const repDue = price ? raiseDue(price, standing, 'reputation') : null
-    const capDue = price ? raiseDue(price, standing, 'bottlecaps') : null
-    const repPay = raiseCost(repDue, standing, leader)
-    const capPay = raiseCost(capDue, standing, leader)
-    const cover = !leader ? coverDue(standing, Number(team?.reputation) || 0) : null
+    const standingCaps = Number(bid.bottlecap_bid) || 0
+    const nextCaps = price ? Math.max(price.bottlecaps, standingCaps + 1) : null
+    const pay = bidPurse(price, nextCaps)
     const full = rosterFull()
-    const repShift = Boolean(leader && repDue && repDue.bottlecaps !== standing.bottlecaps)
-    const capShift = Boolean(leader && capDue && capDue.reputation !== standing.reputation)
-    const repShort = Boolean(repPay && !canPay(team, repPay))
-    const capShort = Boolean(capPay && !canPay(team, capPay))
-    const repButton = bidButton('RAISE REPUTATION', () => onBid('raise', kid.id, 'reputation'))
-    const capButton = bidButton('RAISE BOTTLECAPS', () => onBid('raise', kid.id, 'bottlecaps'))
-    const repClosed = state.bidBusy || full || !repDue || repShort || repShift
-    const capClosed = state.bidBusy || full || !capDue || capShort || capShift
-    repButton.disabled = repClosed
-    capButton.disabled = capClosed
-    actions.append(repButton, capButton)
-    const coverClosed = !cover || full || state.bidBusy || !canPay(team, cover)
-    if (!coverClosed) {
-      actions.append(bidButton('COVER WITH BOTTLECAPS', () => {
-        state.coverKid = kid.id
-        state.bidError = ''
-        state.bidKid = ''
-        paint()
-      }))
-    }
+    const shortRep = Boolean(pay && Number(team?.reputation) < 1)
+    const shortCaps = Boolean(pay && Number(team?.bottlecaps) < pay.bottlecaps)
+    const raise = bidButton(pay ? raiseLabel(pay.bottlecaps) : 'RAISE BC AND LOSE 1 REP', () => onBid('raise', kid.id, 'bottlecaps'))
+    raise.disabled = state.bidBusy || full || !pay || shortRep || shortCaps
+    actions.append(raise)
     actions.append(detailsButton(() => openDetails(kid)))
     head.append(actions)
     card.append(head, el('p', '', highBidLine(bid)))
+    card.append(el('p', '', 'BIDDING TOO MUCH HURTS YOUR REPUTATION.'))
     if (!price) card.append(el('p', 'alert', 'THE PRICE DID NOT LOAD'))
     if (state.bidError && state.bidKid === kid.id) card.append(el('p', 'alert', state.bidError))
     const reasons = []
     if (price && state.bidBusy) reasons.push('THAT BID IS IN PROGRESS')
     else if (price && full) reasons.push('RELEASE SOMEONE FIRST')
     else if (price) {
-      if (repShort && !repShift) reasons.push('CANNOT PAY THE REPUTATION')
-      if ((capShort && !capShift) || (cover && !canPay(team, cover))) reasons.push('CANNOT PAY THE BOTTLECAPS')
+      if (shortRep) reasons.push('CANNOT PAY THE REPUTATION')
+      if (shortCaps) reasons.push('CANNOT PAY THE BOTTLECAPS')
     }
     for (const reason of reasons) card.append(el('p', 'why', reason))
     return card
@@ -1149,9 +1130,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         ? supabase.rpc('join_tryout', args)
         : kind === 'pass'
           ? supabase.rpc('pass_recruit', args)
-          : kind === 'cover'
-            ? supabase.rpc('cover_recruit_bid', args)
-            : supabase.rpc('raise_recruit_bid', { ...args, purse })
+          : supabase.rpc('raise_recruit_bid', { ...args, purse })
     const { error } = await call
     if (host.dataset.paint !== token || !host.isConnected) return
     state.bidBusy = false
@@ -1164,31 +1143,6 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     state.bidError = ''
     state.bidKid = ''
     await load()
-  }
-
-  function coverPopup(kid) {
-    mountPopup(host, {
-      title: 'COVER WITH BOTTLECAPS',
-      note: `${kidName(kid)} MAY PLAY FLAT UNTIL THE TEAM WINS, REPUTATION RISES, OR THIS KID HAS A STRONG GAME.`,
-      actions: [
-        {
-          label: 'COVER',
-          disabled: state.bidBusy,
-          reason: state.bidBusy ? 'THAT BID IS IN PROGRESS' : '',
-          onClick: () => onBid('cover', kid.id),
-        },
-        {
-          label: 'BACK',
-          onClick() {
-            state.coverKid = ''
-            closePopup()
-          },
-        },
-      ],
-      onClose() {
-        state.coverKid = ''
-      },
-    })
   }
 
   function kidCard(kid) {
@@ -1204,6 +1158,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const team = myTeam()
     const bid = openBid(kid)
     const joined = offerFor(bid, team?.id)
+    const leading = Boolean(bid && team && bid.high_team_id === team.id)
     let reason = ''
     if (kid.offer && team && !passed) {
       const closed = recruitReason(kid)
@@ -1215,11 +1170,8 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         actions.append(button, pass)
       } else if (kid.offer !== 'tryout') {
         const price = coachPrice(kid)
-        const standing = bid
-          ? { reputation: Number(bid.reputation_bid) || 0, bottlecaps: Number(bid.bottlecap_bid) || 0 }
-          : null
-        const due = price ? standingDue(price, standing) : null
-        const leading = Boolean(bid && bid.high_team_id === team.id)
+        const caps = bid ? Math.max(price?.bottlecaps || 0, Number(bid.bottlecap_bid) || 0) : price?.bottlecaps
+        const due = bidPurse(price, caps)
         const leave = leaveLabel({ inBid: Boolean(joined) || leading, leading })
         if (!joined && !leading) {
           const button = bidButton(due ? bidLabel(due) : 'BID', () => onBid('enter', kid.id))
@@ -1243,15 +1195,11 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const brought = perkLine(kid.home_perk)
     if (brought) card.append(el('span', '', brought))
     if (!passed && kid.offer === 'tryout' && !offered) {
-      card.append(el('p', '', 'THE KID PICKS A TEAM ONCE EVERY COACH HAS CHOSEN'))
+      card.append(el('p', '', 'THE LOWEST REPUTATION TEAM THAT WANTS THIS KID GETS THE TRYOUT. IF THAT TEAM DOES NOT WIN THE KID\'S FIRST OFFICIAL GAME, THE KID IS BACK UP FOR BID.'))
     } else if (!passed && kid.offer && kid.offer !== 'tryout') {
       if (state.bidsFailed) card.append(el('p', 'alert', 'THE BIDS DID NOT LOAD'))
       else if (state.strengthFailed || !coachPrice(kid)) card.append(el('p', 'alert', 'THE PRICE DID NOT LOAD'))
-      else {
-        const price = coachPrice(kid)
-        if (price.climbing) card.append(el('p', '', 'THIS BREAK IS FOR CLUBS THAT ARE STILL CLIMBING'))
-        if (price.likesBench) card.append(el('p', '', 'LIKES A CLUB THAT IS NOT IN FIRST'))
-      }
+      else if (!joined && !leading) card.append(el('p', '', 'BIDDING TOO MUCH HURTS YOUR REPUTATION.'))
     }
     const stats = el('span', 'kid-stats')
     for (const [stat, label] of KID_STATS) stats.append(statChip(label, kid.base_stats?.[stat]))

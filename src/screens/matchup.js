@@ -8,7 +8,8 @@ import { WHY, lockReason } from '../why.js'
 import { homePerkForGame, homePerkIdsForGame } from '../home-perk.js'
 import { forfeitCall } from '../forfeit.js'
 import { vsSides } from '../played.js'
-import { cardCopy, historyBlocks, withLiveOrder } from '../lineup-card.js'
+import { openListedKid } from '../kid-open.js'
+import { cardCopy, historyBlocks, LINEUP_HEAD, withLiveOrder } from '../lineup-card.js'
 
 function el(tag, className, text) {
   const node = document.createElement(tag)
@@ -58,12 +59,27 @@ function liveCard(lineups, kids, items) {
   }
 }
 
-function cardNodes(card) {
+function orderNode(row, onKid) {
+  const node = el('p', 'card-line')
+  if (!row?.playerId) {
+    node.textContent = row?.line || ''
+    return node
+  }
+  const button = el('button', 'kid-name', row.name)
+  button.type = 'button'
+  button.addEventListener('click', (event) => {
+    event.stopPropagation()
+    onKid(row.playerId, row.name)
+  })
+  node.append(document.createTextNode(`${row.spot} — ${row.place} — `), button)
+  return node
+}
+
+function cardNodes(card, onKid) {
   const copy = cardCopy(card)
   if (copy.error) return [el('p', 'alert', copy.error)]
-  const nodes = copy.positions.map((line) => el('p', 'card-line', line))
-  nodes.push(el('p', 'section', 'BATTING ORDER'))
-  for (const line of copy.order) nodes.push(el('p', 'card-line', line))
+  const nodes = [el('p', 'section', LINEUP_HEAD)]
+  for (const row of copy.rows) nodes.push(orderNode(row, onKid))
   nodes.push(el('p', 'section', 'PACKED'))
   if (!copy.items.length) nodes.push(el('p', '', 'NO ITEMS PACKED'))
   else for (const name of copy.items) nodes.push(el('p', '', name))
@@ -94,6 +110,9 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
     usedFailed: false,
     lineups: [],
     lineupsFailed: false,
+    kids: [],
+    games: [],
+    gamesFailed: false,
     lockFailed: false,
     liveKidPerks: [],
     nextGameId: null,
@@ -163,6 +182,7 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
         used: state.usedFailed ? [] : state.used,
         perkIds: homePerkIdsForGame(perkArgs),
         myTeamId: state.myTeam?.id || '',
+        onKid,
       }))
     } else {
       const words = deskForecast(game)
@@ -181,7 +201,7 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
     box.append(headed(summary ? 'matchup-card recap-card' : 'matchup-card', matchTitle, matchNodes))
 
     if (summary && !forfeitCall(game.result)) {
-      box.append(headed('box-score', '', scoreNodes(game.result, state.myTeam?.id || '')))
+      box.append(headed('box-score', '', scoreNodes(game.result, state.myTeam?.id || '', onKid)))
       if (state.usedFailed) box.append(el('p', 'alert', 'THE ITEMS DID NOT LOAD'))
       else {
         const used = usedNodes(state.used, game.result)
@@ -196,7 +216,7 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
       let lock = null
       if (state.card) {
         mineNodes.push(el('p', 'season-status', 'THE CARD IS LOCKED'))
-        mineNodes.push(...cardNodes(state.card))
+        mineNodes.push(...cardNodes(state.card, onKid))
       } else if (mineLocked()) {
         mineNodes.push(el('p', 'alert', 'THE CARD DID NOT LOAD'))
       } else if (game.status !== 'scheduled') {
@@ -206,10 +226,10 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
       } else if (state.itemsFailed) {
         mineNodes.push(el('p', 'alert', 'THE ITEMS DID NOT LOAD'))
       } else if (state.nextFailed || state.nextGameId !== game.id) {
-        mineNodes.push(...cardNodes(state.live))
+        mineNodes.push(...cardNodes(state.live, onKid))
         mineNodes.push(el('p', state.nextFailed ? 'alert' : '', state.nextFailed ? 'THE NEXT GAME DID NOT LOAD' : 'LOCK THE NEXT GAME FIRST'))
       } else {
-        mineNodes.push(...cardNodes(state.live))
+        mineNodes.push(...cardNodes(state.live, onKid))
         mineNodes.push(el('p', '', 'LOCK COPIES THIS CARD FOR THE GAME'))
         const full = filledNine(state.live?.slots)
         const order = filledOrder(state.live?.slots)
@@ -239,12 +259,22 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
     if (state.error) box.append(el('p', 'alert', state.error))
     if (summary) {
       const blocks = historyBlocks(state.lineupsFailed ? null : state.lineups, game.result, state.myTeam?.id || '')
-      const played = lineupNodes(blocks, state.myTeam?.id || '', game.away_team_id, game.home_team_id)
+      const played = lineupNodes(blocks, state.myTeam?.id || '', game.away_team_id, game.home_team_id, onKid)
       const hasKids = Array.isArray(game.result?.lines) && game.result.lines.some((row) => row?.name)
       if (state.lineupsFailed && hasKids && !played.length) box.append(el('p', 'alert', 'THE LINEUPS DID NOT LOAD'))
       if (played.length) box.append(headed('played-lineups', '', played))
     }
     prompt.append(box)
+  }
+
+  function onKid(playerId, name) {
+    openListedKid({
+      kids: state.kids,
+      games: state.games,
+      gamesFailed: state.gamesFailed,
+      id: playerId,
+      name,
+    })
   }
 
   function sideName(id) {
@@ -402,13 +432,18 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
     }
     state.game = gameRes.data
     state.missing = false
-    const [seasonRes, teamsRes, perkRes] = await Promise.all([
+    const [seasonRes, teamsRes, perkRes, kidRes, gamesRes] = await Promise.all([
       supabase.from('seasons').select('id, name, commissioner_id').eq('id', state.game.season_id).maybeSingle(),
       supabase.from('teams').select('id, name, coach_id, bottlecaps, reputation, home_perk, season_id').eq('season_id', state.game.season_id).order('created_at', { ascending: true }),
       supabase.from('players').select('home_perk').eq('team_id', state.game.home_team_id).not('home_perk', 'is', null),
+      supabase.from('players').select('id, given_name, family_name, nickname, sex, base_stats, home_perk, team_id').eq('season_id', state.game.season_id),
+      supabase.from('games').select('id, result').eq('season_id', state.game.season_id),
     ])
     if (prompt.dataset.paint !== token) return
     state.liveKidPerks = perkRes.error ? [] : (perkRes.data || []).map((row) => row.home_perk).filter(Boolean)
+    state.kids = kidRes.error ? [] : (kidRes.data || [])
+    state.gamesFailed = Boolean(gamesRes.error)
+    state.games = gamesRes.error ? [] : (gamesRes.data || [])
     if (seasonRes.error || teamsRes.error) {
       state.error = ((seasonRes.error || teamsRes.error).message || 'THE GAME DID NOT LOAD.').toUpperCase()
       state.loaded = true
@@ -422,20 +457,20 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
     if (prompt.dataset.paint !== token) return
     const showLive = playing() && !state.card && !mineLocked() && state.game.status === 'scheduled'
     if (showLive) {
-      const [lineupRes, itemRes, kidRes, next] = await Promise.all([
+      const [lineupRes, itemRes, rosterRes, next] = await Promise.all([
         supabase.from('lineups').select('team_id, player_id, slot, batting_order').eq('team_id', state.myTeam.id),
         supabase.from('team_items').select('id, item_id, remaining_games, bought_at, effect, clubhouse_items(name)').eq('team_id', state.myTeam.id).order('bought_at', { ascending: true }).order('id', { ascending: true }),
         supabase.from('players').select('id, given_name, family_name, nickname, sex, team_id').eq('team_id', state.myTeam.id),
         nextScheduled(state.myTeam.id),
       ])
       if (prompt.dataset.paint !== token) return
-      state.lineupFailed = Boolean(lineupRes.error || kidRes.error)
+      state.lineupFailed = Boolean(lineupRes.error || rosterRes.error)
       state.itemsFailed = Boolean(itemRes.error)
       state.nextFailed = next.failed
       state.nextGameId = next.id
       state.live = state.lineupFailed || state.itemsFailed
         ? null
-        : liveCard(lineupRes.data || [], kidRes.data || [], itemRes.data || [])
+        : liveCard(lineupRes.data || [], rosterRes.data || [], itemRes.data || [])
     }
     state.loaded = true
     paint()

@@ -21,6 +21,7 @@ function lineOk(row) {
 function kid(row) {
   return {
     team_id: row.team_id || '',
+    player_id: row.player_id || '',
     name: row.name.trim(),
     ab: row.ab,
     h: row.h,

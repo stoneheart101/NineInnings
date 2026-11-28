@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bidLabel, coverDue, raiseCost, raiseDue, recruitPrice, reputationMedian, standingDue } from './recruit-price.js'
+import { bidLabel, coverDue, raiseCost, raiseDue, raiseLabel, recruitPrice, reputationMedian, standingDue } from './recruit-price.js'
 
 const field = [20, 10, 12, 10]
 
@@ -119,9 +119,11 @@ test('covering short reputation spends two bottlecaps a point and no extra reput
   assert.equal(coverDue({ reputation: 10, bottlecaps: 5 }, 10), null)
 })
 
-test('the bid button names the bottlecaps and then the reputation', () => {
-  assert.equal(bidLabel({ bottlecaps: 5, reputation: 4 }), 'BID 5 BC AND 4 REP')
+test('the bid button spends bottlecaps and loses one reputation', () => {
+  assert.equal(bidLabel({ bottlecaps: 5, reputation: 4 }), 'BID 5 BC AND LOSE 1 REP')
   assert.equal(bidLabel(null), '')
+  assert.equal(raiseLabel(1), 'RAISE 1 BC AND LOSE 1 REP')
+  assert.equal(raiseLabel(0), '')
 })
 
 test('a leader pays the raise above the amount already held', () => {

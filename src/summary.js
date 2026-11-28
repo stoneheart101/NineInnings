@@ -1,4 +1,5 @@
 import { boxCsv, boxScore, csvFileName, usedGroups } from './box.js'
+import { LINEUP_HEAD } from './lineup-card.js'
 import { recapMarks, recapParts, recapPieces } from './recap.js'
 
 function el(tag, className, text) {
@@ -44,12 +45,16 @@ function lineGrid(box, myTeamId, awayId, homeId) {
   return node
 }
 
-function statGrid(rows, myTeamId, awayId, homeId) {
+function statGrid(rows, myTeamId, awayId, homeId, onKid) {
   const node = el('div', 'stat-grid')
   node.append(cell('score-h', ''))
   for (const label of ['AB', 'H', 'R', 'RBI', 'BB', 'K', 'OUTS']) node.append(cell('score-h', label))
   for (const row of rows) {
-    node.append(cell(nameClass(row.team_id, myTeamId, awayId, homeId), row.name))
+    const tone = scoreTone(row.team_id, myTeamId, awayId, homeId)
+    const name = el('span', nameClass(row.team_id, myTeamId, awayId, homeId))
+    if (onKid) name.append(kidNameButton(row.name, tone, () => onKid(row.player_id, row.name)))
+    else name.textContent = row.name
+    node.append(name)
     for (const key of ['ab', 'h', 'r', 'rbi', 'bb', 'k', 'outs']) node.append(cell(scoreNumberClass(row[key]), String(row[key])))
   }
   return node
@@ -86,10 +91,13 @@ function dayCopy(text) {
   return block
 }
 
-function painted(text, marks) {
+function painted(text, marks, onKid) {
   const node = el('p', '')
   for (const piece of recapPieces(text, marks)) {
-    if (!piece.tone) node.append(document.createTextNode(piece.text))
+    if (piece.kind === 'kid' && onKid) {
+      const tone = piece.tone === 'mine' ? 'recap-mine' : piece.tone === 'foe' ? 'recap-foe' : ''
+      node.append(kidNameButton(piece.text, tone, () => onKid(piece.playerId, piece.text)))
+    } else if (!piece.tone) node.append(document.createTextNode(piece.text))
     else node.append(el('span', piece.tone === 'mine' ? 'recap-mine' : 'recap-foe', piece.text))
   }
   return node
@@ -111,7 +119,7 @@ export function reviewNotes(game, extras) {
   if (parts.length) {
     const marks = recapMarks(game, extras?.myTeamId)
     const block = el('div', 'day-copy')
-    for (const part of parts) block.append(painted(part, marks))
+    for (const part of parts) block.append(painted(part, marks, extras?.onKid))
     return [block]
   }
   const day = dayCopy(game?.narrative)
@@ -119,7 +127,30 @@ export function reviewNotes(game, extras) {
   return [el('p', 'alert', 'THE WRITEUP DID NOT LOAD')]
 }
 
-export function lineupNodes(blocks, myTeamId, awayId, homeId) {
+function kidNameButton(name, className, onOpen) {
+  const button = el('button', className ? `kid-name ${className}` : 'kid-name', name)
+  button.type = 'button'
+  button.addEventListener('click', (event) => {
+    event.stopPropagation()
+    onOpen()
+  })
+  return button
+}
+
+function orderNode(row, tone, onKid) {
+  const node = el('p', tone ? `card-line ${tone}` : 'card-line')
+  if (!row?.playerId || !onKid) {
+    node.textContent = row?.line || ''
+    return node
+  }
+  node.append(
+    document.createTextNode(`${row.spot} — ${row.place} — `),
+    kidNameButton(row.name, tone, () => onKid(row.playerId, row.name)),
+  )
+  return node
+}
+
+export function lineupNodes(blocks, myTeamId, awayId, homeId, onKid) {
   const nodes = []
   for (const block of blocks || []) {
     const tone = scoreTone(block.teamId, myTeamId, awayId, homeId)
@@ -128,19 +159,15 @@ export function lineupNodes(blocks, myTeamId, awayId, homeId) {
       nodes.push(el('p', 'alert', block.error))
       continue
     }
-    if (block.positions.length) {
-      nodes.push(el('p', 'section', 'POSITIONS'))
-      for (const line of block.positions) nodes.push(el('p', tone ? `card-line ${tone}` : 'card-line', line))
-    }
     if (block.order.length) {
-      nodes.push(el('p', 'section', 'BATTING ORDER'))
-      for (const line of block.order) nodes.push(el('p', tone ? `card-line ${tone}` : 'card-line', line))
+      nodes.push(el('p', 'section', LINEUP_HEAD))
+      for (const row of block.order) nodes.push(orderNode(row, tone, onKid))
     }
   }
   return nodes
 }
 
-export function scoreNodes(result, myTeamId = '') {
+export function scoreNodes(result, myTeamId = '', onKid) {
   const box = boxScore(result)
   if (!box) return [el('p', 'alert', 'THE LINE DID NOT LOAD')]
   const awayId = result?.away?.team_id || ''
@@ -149,7 +176,7 @@ export function scoreNodes(result, myTeamId = '') {
   for (const group of box.groups) {
     const tone = scoreTone(group.team_id, myTeamId, awayId, homeId)
     nodes.push(el('p', tone ? `section ${tone}` : 'section', group.name))
-    nodes.push(statGrid(group.rows, myTeamId, awayId, homeId))
+    nodes.push(statGrid(group.rows, myTeamId, awayId, homeId, onKid))
   }
   nodes.push(exportRow(result))
   return nodes

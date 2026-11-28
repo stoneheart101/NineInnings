@@ -70,9 +70,14 @@ export function raiseDue(personal, standing, purse) {
 
 export function bidLabel(due) {
   const caps = Number(due?.bottlecaps)
-  const rep = Number(due?.reputation)
-  if (!Number.isInteger(caps) || caps < 0 || !Number.isInteger(rep) || rep < 0) return ''
-  return `BID ${caps} BC AND ${rep} REP`
+  if (!Number.isInteger(caps) || caps < 0) return ''
+  return `BID ${caps} BC AND LOSE 1 REP`
+}
+
+export function raiseLabel(caps) {
+  const n = Number(caps)
+  if (!Number.isInteger(n) || n < 1) return ''
+  return `RAISE ${n} BC AND LOSE 1 REP`
 }
 
 export function raiseCost(due, standing, leader) {

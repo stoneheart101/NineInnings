@@ -5,11 +5,12 @@ import { vsSides } from './played.js'
 
 const LABELS = [null, 'MOUND', 'CATCHER', 'FIRST', 'SECOND', 'THIRD', 'SHORT', 'LEFT', 'CENTER', 'RIGHT']
 
+export const LINEUP_HEAD = 'BATTING ORDER AND POSITIONS'
+
 function kidName(row) {
   const name = [row?.given_name, row?.family_name].filter(Boolean).join(' ') || 'KID'
   const nick = row?.nickname ? ` "${row.nickname}"` : ''
-  const sex = row?.sex === 'M' || row?.sex === 'F' ? ` ${row.sex}` : ''
-  return `${name}${nick}${sex}`
+  return `${name}${nick}`
 }
 
 function spotOf(row) {
@@ -25,9 +26,20 @@ export function positionLine(row) {
 }
 
 export function orderLine(spot, row) {
-  if (!row?.player_id) return `${spot} — OPEN`
+  return orderRow(spot, row).line
+}
+
+export function orderRow(spot, row) {
+  if (!row?.player_id) return { spot, place: '', name: '', playerId: '', line: `${spot} — OPEN` }
   const place = LABELS[Number(row?.slot)] || 'SLOT'
-  return `${spot} — ${place} — ${kidName(row)}`
+  const name = kidName(row)
+  return {
+    spot,
+    place,
+    name,
+    playerId: row.player_id,
+    line: `${spot} — ${place} — ${name}`,
+  }
 }
 
 function knowsOrder(slots) {
@@ -53,13 +65,14 @@ export function cardCopy(card) {
     .sort((left, right) => Number(left?.slot) - Number(right?.slot))
     .map((row) => positionLine(row))
   const batting = orderMap(slots)
-  const order = []
-  for (let spot = 1; spot <= 9; spot += 1) order.push(orderLine(spot, batting.get(spot)))
+  const rows = []
+  for (let spot = 1; spot <= 9; spot += 1) rows.push(orderRow(spot, batting.get(spot)))
+  const order = rows.map((row) => row.line)
   const items = (Array.isArray(card?.items) ? card.items : []).map((item) => {
     const name = typeof item?.name === 'string' ? item.name.trim() : ''
     return name || 'ITEM'
   })
-  return { positions, order, items }
+  return { positions, order, rows, items }
 }
 
 function nineSlots(slots) {
@@ -98,10 +111,6 @@ function linesCard(result, teamId) {
   return { slots }
 }
 
-function kept(lines, tail) {
-  return (lines || []).filter((line) => !line.endsWith(tail))
-}
-
 export function historyBlocks(cards, result, myTeamId) {
   const away = result?.away
   const home = result?.home
@@ -125,13 +134,12 @@ export function historyBlocks(cards, result, myTeamId) {
     if (!item.card) continue
     const copy = cardCopy(item.card)
     if (copy.error) {
-      blocks.push({ name: item.name, teamId: item.id, positions: [], order: [], error: copy.error })
+      blocks.push({ name: item.name, teamId: item.id, order: [], error: copy.error })
       continue
     }
-    const positions = kept(copy.positions, 'EMPTY')
-    const order = item.card.fromCard ? kept(copy.order, 'OPEN') : []
-    if (!positions.length && !order.length) continue
-    blocks.push({ name: item.name, teamId: item.id, positions, order, error: '' })
+    const order = item.card.fromCard ? copy.rows.filter((row) => row.playerId) : []
+    if (!order.length) continue
+    blocks.push({ name: item.name, teamId: item.id, order, error: '' })
   }
   return blocks
 }

@@ -194,6 +194,8 @@ test('this coach is blue and the other side is orange', () => {
   const marks = recapMarks(called, home)
   assert.equal(marks.find((mark) => mark.name === 'RIVER RATS')?.tone, 'mine')
   assert.equal(marks.find((mark) => mark.name === 'SAM LEE')?.tone, 'mine')
+  assert.equal(marks.find((mark) => mark.name === 'SAM LEE')?.kind, 'kid')
+  assert.equal(marks.find((mark) => mark.name === 'RIVER RATS')?.kind, 'team')
   assert.equal(marks.find((mark) => mark.name === 'GOONIES')?.tone, 'foe')
   assert.equal(marks.find((mark) => mark.name === 'PAT SMITH')?.tone, 'foe')
   assert.deepEqual(recapMarks(called, 'cccccccc-cccc-cccc-cccc-cccccccccccc'), [])

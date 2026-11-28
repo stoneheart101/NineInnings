@@ -2,6 +2,7 @@ import { supabase } from '../supabase.js'
 import { fetchHeld } from '../held-purse.js'
 import { clockLabel } from '../forecast.js'
 import { headed, lineupNodes, reviewNotes, scoreNodes, sidedTitle, usedNodes } from '../summary.js'
+import { openListedKid } from '../kid-open.js'
 import { historyBlocks } from '../lineup-card.js'
 import { homePerkForGame, homePerkIdsForGame } from '../home-perk.js'
 import { forfeitCall } from '../forfeit.js'
@@ -32,6 +33,9 @@ export function renderReport(prompt, { gameId, setTeam, onDesk }) {
     locksFailed: false,
     lineups: [],
     lineupsFailed: false,
+    kids: [],
+    games: [],
+    gamesFailed: false,
     liveKidPerks: [],
     held: { bottlecaps: 0, reputation: 0 },
   }
@@ -88,6 +92,7 @@ export function renderReport(prompt, { gameId, setTeam, onDesk }) {
         used: state.usedFailed ? [] : state.used,
         perkIds: homePerkIdsForGame(perkArgs),
         myTeamId: state.myTeam?.id || '',
+        onKid,
       }))
     } else {
       const fieldLine = homePerkForGame(perkArgs)
@@ -106,7 +111,7 @@ export function renderReport(prompt, { gameId, setTeam, onDesk }) {
     if (!finished) {
       box.append(el('p', '', 'THIS GAME HAS NOT BEEN PLAYED'))
     } else if (!forfeitCall(game.result)) {
-      box.append(headed('box-score', '', scoreNodes(game.result, state.myTeam?.id || '')))
+      box.append(headed('box-score', '', scoreNodes(game.result, state.myTeam?.id || '', onKid)))
       if (state.usedFailed) box.append(el('p', 'alert', 'THE ITEMS DID NOT LOAD'))
       else {
         const used = usedNodes(state.used, game.result)
@@ -115,13 +120,23 @@ export function renderReport(prompt, { gameId, setTeam, onDesk }) {
     }
     if (finished) {
       const blocks = historyBlocks(state.lineupsFailed ? null : state.lineups, game.result, state.myTeam?.id || '')
-      const played = lineupNodes(blocks, state.myTeam?.id || '', game.away_team_id, game.home_team_id)
+      const played = lineupNodes(blocks, state.myTeam?.id || '', game.away_team_id, game.home_team_id, onKid)
       const hasKids = Array.isArray(game.result?.lines) && game.result.lines.some((row) => row?.name)
       if (state.lineupsFailed && hasKids && !played.length) box.append(el('p', 'alert', 'THE LINEUPS DID NOT LOAD'))
       if (played.length) box.append(headed('played-lineups', '', played))
     }
     if (state.error) box.append(el('p', 'alert', state.error))
     prompt.append(box)
+  }
+
+  function onKid(playerId, name) {
+    openListedKid({
+      kids: state.kids,
+      games: state.games,
+      gamesFailed: state.gamesFailed,
+      id: playerId,
+      name,
+    })
   }
 
   function sideName(id) {
@@ -166,13 +181,18 @@ export function renderReport(prompt, { gameId, setTeam, onDesk }) {
     }
     state.game = gameRes.data
     state.missing = false
-    const [seasonRes, teamsRes, perkRes] = await Promise.all([
+    const [seasonRes, teamsRes, perkRes, kidRes, gamesRes] = await Promise.all([
       supabase.from('seasons').select('id, name').eq('id', state.game.season_id).maybeSingle(),
       supabase.from('teams').select('id, name, coach_id, bottlecaps, reputation, home_perk').eq('season_id', state.game.season_id).order('created_at', { ascending: true }),
       supabase.from('players').select('home_perk').eq('team_id', state.game.home_team_id).not('home_perk', 'is', null),
+      supabase.from('players').select('id, given_name, family_name, nickname, sex, base_stats, home_perk, team_id').eq('season_id', state.game.season_id),
+      supabase.from('games').select('id, result').eq('season_id', state.game.season_id),
     ])
     if (prompt.dataset.paint !== token) return
     state.liveKidPerks = perkRes.error ? [] : (perkRes.data || []).map((row) => row.home_perk).filter(Boolean)
+    state.kids = kidRes.error ? [] : (kidRes.data || [])
+    state.gamesFailed = Boolean(gamesRes.error)
+    state.games = gamesRes.error ? [] : (gamesRes.data || [])
     if (seasonRes.error || teamsRes.error) {
       state.error = ((seasonRes.error || teamsRes.error).message || 'THE GAME DID NOT LOAD.').toUpperCase()
       state.loaded = true

@@ -29,7 +29,7 @@ test('the line score keeps each inning and the totals', () => {
   assert.deepEqual(box.groups.map((group) => group.name), ['VISITORS', 'HOME'])
   assert.equal(box.groups[0].team_id, AWAY)
   assert.deepEqual(box.groups[0].rows[0], {
-    team_id: AWAY, name: 'Sam', ab: 4, h: 2, r: 2, rbi: 1, bb: 1, k: 0, outs: 2,
+    team_id: AWAY, player_id: '', name: 'Sam', ab: 4, h: 2, r: 2, rbi: 1, bb: 1, k: 0, outs: 2,
   })
 })
 

@@ -977,14 +977,24 @@ button.edge {
   flex: 0 0 auto;
   padding: 0 0.08em;
   border: 0;
-  border-bottom: 1px solid var(--ink);
   text-align: center;
   white-space: nowrap;
   line-height: 1.15;
 }
 
-.filter-choices button.on {
-  border-bottom-color: #000;
+button.kid-name {
+  display: inline;
+  padding: 0 0.08em;
+  vertical-align: baseline;
+  text-align: inherit;
+}
+
+@media (pointer: coarse) {
+  button.kid-name {
+    display: inline-block;
+    min-height: 44px;
+    padding: 8px 4px;
+  }
 }
 
 

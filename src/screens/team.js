@@ -247,6 +247,9 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onOpen }) {
     if (kid.flavor) card.append(el('span', '', kid.flavor))
     const brought = perkLine(kid.home_perk)
     if (brought) card.append(el('span', '', brought))
+    if (kid.tryout_status === 'playing' && kid.offer === 'tryout') {
+      card.append(el('p', '', 'IF THE FIRST OFFICIAL GAME IS NOT A WIN, THIS KID IS BACK UP FOR BID.'))
+    }
     if (kid.penalty_until_game_id) card.append(el('p', '', 'PLAYING FLAT'))
     const stats = el('span', 'kid-stats')
     for (const [stat, label] of KID_STATS) stats.append(statChip(label, kid.base_stats?.[stat]))
