@@ -16,6 +16,7 @@ import { draftComplete as draftIsComplete, setupRows, shouldAutoStart } from '..
 import { dashboardShows, seasonSubtabs, showRecruitingTab } from '../season-view.js'
 import { bindChanges, seasonPendingChanges, seasonReadyChanges } from '../live.js'
 import { openChores } from '../chores.js'
+import { commissionerActions } from '../commissioner.js'
 import { filledNine, filledOrder } from '../nine.js'
 import { WHY, deleteReason, scrimmageReason } from '../why.js'
 import { bidLabel, coverDue, raiseCost, raiseDue, recruitPrice, standingDue } from '../recruit-price.js'
@@ -200,7 +201,11 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     if (visible === 'dashboard') {
       closeDraft()
       const shown = dashboardShows({ status: season.status, hasTeam: Boolean(myTeam) })
-      if (shown.setup) box.append(setupBlock())
+      if (shown.setup) {
+        const commission = commissionerBlock()
+        if (commission) box.append(commission)
+        box.append(setupBlock())
+      }
       else {
         if (shown.outside) box.append(el('p', '', 'YOU ARE NOT IN THIS SEASON'))
         else {
@@ -263,14 +268,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
 
   function seasonBlock() {
     const season = state.season
-    const forming = season.status === 'forming'
-    const canStart = Boolean(
-      !state.draftFailed
-      && draftComplete(season, state.draft)
-      && season.commissioner_id === state.userId,
-    )
     const card = el('div', 'card')
-    const actions = el('div', 'card-actions')
     const days = (season.official_weekdays || []).map((day) => DAYS[day] || '').filter(Boolean)
     const facts = el('div', 'facts')
     facts.append(
@@ -280,28 +278,56 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       fact('DRAFT', roundsValue(season.draft_rounds)),
     )
     if (season.commissioner_id === state.userId) facts.append(fact('COMMISSIONER', 'YOU'))
-    if (forming && season.commissioner_id === state.userId) actions.append(seasonAction('START THE DRAFT', onStart))
-    if (canStart) actions.append(seasonAction('PLAY BALL', onPlay))
-    if (season.commissioner_id === state.userId) {
-      actions.append(seasonAction('DELETE SEASON', () => {
-        state.confirmDelete = true
-        state.deleteTyped = ''
-        state.deleteError = ''
-        paint()
-      }))
-    }
-    if (actions.childNodes.length) card.append(actions)
     card.append(
       el('p', 'season-status', statusLabel(season, state.draftFailed ? null : state.draft)),
       facts,
     )
-    if (forming && season.commissioner_id === state.userId) {
-      const draftNote = state.draftError || (state.teams.length < 2 ? 'NEED AT LEAST TWO TEAMS' : '')
-      if (draftNote) card.append(el('p', 'alert', draftNote))
-    }
-    if (canStart && state.playError) card.append(el('p', 'alert', state.playError))
-    if (state.busy) card.append(el('p', 'why', WHY.inProgress))
     return card
+  }
+
+  function commissionerBlock() {
+    const season = state.season
+    if (!season || season.commissioner_id !== state.userId) return null
+    const rows = commissionerActions({
+      commissioner: true,
+      status: season.status,
+      teamCount: state.teams.length,
+      draftReady: !state.draftFailed && draftComplete(season, state.draft),
+      startError: season.start_error || state.playError || '',
+    })
+    if (!rows.length) return null
+    const wrap = el('div', 'played-list commissioner')
+    wrap.append(el('p', 'section', 'COMMISSIONER'))
+    for (const row of rows) {
+      const card = el('div', 'card')
+      const head = el('div', 'card-head')
+      head.append(el('span', 'card-title', row.title))
+      if (row.action) {
+        const actions = el('div', 'card-actions')
+        actions.append(seasonAction(row.action, () => onCommission(row.id)))
+        head.append(actions)
+      }
+      card.append(head)
+      if (row.note) card.append(el('p', '', row.note))
+      if (row.id === 'start' && state.draftError) card.append(el('p', 'alert', state.draftError))
+      if (row.id === 'play' && state.playError && state.playError !== row.note) {
+        card.append(el('p', 'alert', state.playError))
+      }
+      if (state.busy && row.action) card.append(el('p', 'why', WHY.inProgress))
+      wrap.append(card)
+    }
+    return wrap
+  }
+
+  function onCommission(id) {
+    if (id === 'start') onStart()
+    else if (id === 'play') onPlay()
+    else if (id === 'delete') {
+      state.confirmDelete = true
+      state.deleteTyped = ''
+      state.deleteError = ''
+      paint()
+    }
   }
 
   function seasonAction(label, onClick) {
@@ -332,7 +358,6 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       const head = el('div', 'card-head')
       head.append(el('span', 'card-title', row.title), el('span', 'season-role', row.mark))
       const actions = el('div', 'card-actions')
-      if (row.action === 'start') actions.append(seasonAction('START THE DRAFT', onStart))
       if (row.action === 'pick') {
         const open = el('button', '', 'OPEN THE DRAFT')
         open.type = 'button'
@@ -342,15 +367,10 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         })
         actions.append(open)
       }
-      if (row.action === 'play') actions.append(seasonAction('PLAY BALL', onPlay))
       if (actions.childNodes.length) head.append(actions)
       card.append(head)
       if (row.note) card.append(el('p', '', row.note))
       if (row.action === 'name') card.append(form())
-      if (row.id === 'draft' && state.draftError) card.append(el('p', 'alert', state.draftError))
-      if (state.busy && (row.action === 'start' || row.action === 'play')) {
-        card.append(el('p', 'why', WHY.inProgress))
-      }
       wrap.append(card)
     }
     return wrap
@@ -358,6 +378,8 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
 
   function detailsBlock() {
     const wrap = el('div', 'details')
+    const commission = commissionerBlock()
+    if (commission) wrap.append(commission)
     wrap.append(seasonBlock())
     return wrap
   }
@@ -469,33 +491,24 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const mineKids = known ? state.kids.filter((kid) => kid.team_id === team.id) : []
     const full = known && filledNine(state.lineup, mineKids)
     const orderFull = known && filledOrder(state.lineup, mineKids)
-    const game = state.gamesFailed ? null : nextOfficial(state.games, team.id, state.teams)
-    const locked = Boolean(game && state.locks.some((row) => row.game_id === game.id && row.team_id === team.id))
     const chores = openChores({
       active: true,
       nineKnown: known,
       nineFull: full,
       orderKnown: known,
       orderFull,
-      nextGameId: game?.id || '',
-      locksKnown: !state.locksFailed && !state.gamesFailed,
-      locked,
     })
-    const locksMissed = Boolean(game && state.locksFailed)
-    if (!chores.length && !locksMissed) return null
+    if (!chores.length) return null
     const wrap = el('div', 'played-list')
-    if (chores.length) wrap.append(el('p', 'section', 'TODOS'))
+    wrap.append(el('p', 'section', 'TODOS'))
     for (const chore of chores) {
-      const open = chore.id === 'assign' || chore.id === 'order'
-        ? () => onOpenTeam?.(team.id)
-        : () => onOpenGame?.(chore.gameId)
+      const open = () => onOpenTeam?.(team.id)
       const card = linkCard('', open)
       const head = el('div', 'card-head')
       head.append(el('span', 'card-title', chore.title), cardAction(chore.action, open))
       card.append(head, el('p', '', chore.note))
       wrap.append(card)
     }
-    if (locksMissed) wrap.append(el('p', 'alert', 'THE LOCKS DID NOT LOAD'))
     return wrap
   }
 

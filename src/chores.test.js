@@ -11,42 +11,42 @@ const open = {
   locked: false,
 }
 
-test('an active coach with both chores sees positions first', () => {
+test('a short nine asks for positions and does not ask for a lock', () => {
   const chores = openChores(open)
-  assert.deepEqual(chores.map((chore) => chore.id), ['assign', 'lock'])
+  assert.deepEqual(chores.map((chore) => chore.id), ['assign'])
   assert.equal(chores[0].action, 'ROSTER')
-  assert.equal(chores[1].action, 'LOCK')
-  assert.equal(chores[1].gameId, 'game-1')
+  assert.equal(chores[0].note, 'THE NINE IS SHORT')
 })
 
 test('a full nine drops the position chore', () => {
-  const chores = openChores({ ...open, nineFull: true })
-  assert.deepEqual(chores.map((chore) => chore.id), ['lock'])
+  assert.deepEqual(openChores({ ...open, nineFull: true }), [])
 })
 
-test('a full nine with no batting order asks for the order before the lock', () => {
+test('a full nine with no batting order asks for the order', () => {
   const chores = openChores({ ...open, nineFull: true, orderKnown: true, orderFull: false })
-  assert.deepEqual(chores.map((chore) => chore.id), ['order', 'lock'])
+  assert.deepEqual(chores.map((chore) => chore.id), ['order'])
   assert.equal(chores[0].title, 'ASSIGN BATTING ORDER')
   assert.equal(chores[0].action, 'ROSTER')
   assert.equal(chores[0].note, 'THE ORDER IS SHORT')
 })
 
-test('a short nine stays on positions', () => {
+test('a short nine stays on positions when the order is also open', () => {
   const chores = openChores({ ...open, orderKnown: true, orderFull: false })
-  assert.deepEqual(chores.map((chore) => chore.id), ['assign', 'lock'])
+  assert.deepEqual(chores.map((chore) => chore.id), ['assign'])
 })
 
-test('a filled order drops that chore', () => {
+test('a filled nine and order has no chores', () => {
   assert.deepEqual(
-    openChores({ ...open, nineFull: true, orderKnown: true, orderFull: true, locked: true }),
+    openChores({ ...open, nineFull: true, orderKnown: true, orderFull: true, locked: false }),
     [],
   )
 })
 
-test('a locked next game drops the lock chore', () => {
-  const chores = openChores({ ...open, locked: true })
-  assert.deepEqual(chores.map((chore) => chore.id), ['assign'])
+test('an open next game does not add a lock chore', () => {
+  assert.deepEqual(
+    openChores({ ...open, nineFull: true, orderKnown: true, orderFull: true }),
+    [],
+  )
 })
 
 test('a coach who is caught up has no chores', () => {
@@ -58,13 +58,6 @@ test('a season that is not active has no chores', () => {
   assert.deepEqual(openChores({ ...open, active: false }), [])
 })
 
-test('an unknown nine or an unknown lock stays off the list', () => {
-  assert.deepEqual(
-    openChores({ ...open, nineKnown: false, nineFull: false }).map((chore) => chore.id),
-    ['lock'],
-  )
-  assert.deepEqual(
-    openChores({ ...open, locksKnown: false }).map((chore) => chore.id),
-    ['assign'],
-  )
+test('an unknown nine stays off the list', () => {
+  assert.deepEqual(openChores({ ...open, nineKnown: false, nineFull: false }), [])
 })

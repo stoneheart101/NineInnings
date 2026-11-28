@@ -8,8 +8,7 @@ import { WHY, lockReason } from '../why.js'
 import { homePerkForGame, homePerkIdsForGame } from '../home-perk.js'
 import { forfeitCall } from '../forfeit.js'
 import { vsSides } from '../played.js'
-
-const LABELS = [null, 'MOUND', 'CATCHER', 'FIRST', 'SECOND', 'THIRD', 'SHORT', 'LEFT', 'CENTER', 'RIGHT']
+import { cardCopy, withLiveOrder } from '../lineup-card.js'
 
 function el(tag, className, text) {
   const node = document.createElement(tag)
@@ -21,19 +20,6 @@ function el(tag, className, text) {
 function linkedItem(row) {
   const linked = Array.isArray(row?.clubhouse_items) ? row.clubhouse_items[0] : row?.clubhouse_items
   return linked || null
-}
-
-function slotLine(row) {
-  const label = LABELS[Number(row?.slot)] || 'SLOT'
-  if (!row?.player_id) return `${label} — EMPTY`
-  const name = [row.given_name, row.family_name].filter(Boolean).join(' ') || 'KID'
-  const nick = row.nickname ? ` "${row.nickname}"` : ''
-  const sex = row.sex === 'M' || row.sex === 'F' ? ` ${row.sex}` : ''
-  return `${label} — ${name}${nick}${sex}`
-}
-
-function packedLine(item) {
-  return typeof item?.name === 'string' && item.name.trim() ? item.name.trim() : 'ITEM'
 }
 
 let matchRoom = null
@@ -73,15 +59,14 @@ function liveCard(lineups, kids, items) {
 }
 
 function cardNodes(card) {
-  const slots = Array.isArray(card?.slots) ? card.slots : null
-  if (!slots || slots.length !== 9) return [el('p', 'alert', 'THE CARD DID NOT LOAD')]
-  const nodes = [...slots]
-    .sort((left, right) => Number(left?.slot) - Number(right?.slot))
-    .map((row) => el('p', 'card-line', slotLine(row)))
+  const copy = cardCopy(card)
+  if (copy.error) return [el('p', 'alert', copy.error)]
+  const nodes = copy.positions.map((line) => el('p', 'card-line', line))
+  nodes.push(el('p', 'section', 'BATTING ORDER'))
+  for (const line of copy.order) nodes.push(el('p', 'card-line', line))
   nodes.push(el('p', 'section', 'PACKED'))
-  const items = Array.isArray(card?.items) ? card.items : []
-  if (!items.length) nodes.push(el('p', '', 'NO ITEMS PACKED'))
-  else for (const item of items) nodes.push(el('p', '', packedLine(item)))
+  if (!copy.items.length) nodes.push(el('p', '', 'NO ITEMS PACKED'))
+  else for (const name of copy.items) nodes.push(el('p', '', name))
   return nodes
 }
 
@@ -226,7 +211,7 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
         mineNodes.push(el('p', '', 'LOCK COPIES THIS CARD FOR THE GAME'))
         const full = filledNine(state.live?.slots)
         const order = filledOrder(state.live?.slots)
-        lock = el('button', 'action', 'LOCK')
+        lock = el('button', '', 'LOCK')
         lock.type = 'button'
         lock.disabled = state.busy || !full || !order
         lock.addEventListener('click', onLock)
@@ -349,13 +334,18 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
     paint()
     const { data, error } = await supabase.rpc('lock_lineup', { game_id: gameId })
     if (prompt.dataset.paint !== token) return
-    state.busy = false
     if (error) {
+      state.busy = false
       state.error = (error.message || 'THE CARD DID NOT LOCK.').toUpperCase()
       paint()
       return
     }
     state.card = data
+    const fresh = await supabase.rpc('own_locked_card', { game_id: gameId })
+    if (prompt.dataset.paint !== token) return
+    state.busy = false
+    if (!fresh.error && fresh.data) state.card = fresh.data
+    state.card = withLiveOrder(state.card, state.live)
     if (state.myTeam && !state.locks.some((row) => row.team_id === state.myTeam.id)) {
       state.locks = state.locks.concat([{
         game_id: gameId,

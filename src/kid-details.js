@@ -138,16 +138,25 @@ export function careerRows(totals) {
   return rows.map(([label, value]) => ({ label, value: String(value) }))
 }
 
-function factRow(label, value) {
-  const row = document.createElement('p')
-  row.className = 'fact'
-  const name = document.createElement('span')
-  name.className = 'fact-label'
-  name.textContent = label
-  const number = document.createElement('span')
-  number.textContent = value
-  row.append(name, number)
-  return row
+export function careerGrid(totals) {
+  const rows = careerRows(totals)
+  if (!rows.length) return null
+  const node = document.createElement('div')
+  node.className = 'career-grid'
+  node.style.setProperty('--career-cols', String(rows.length))
+  for (const row of rows) {
+    const head = document.createElement('span')
+    head.className = 'score-h'
+    head.textContent = row.label
+    node.append(head)
+  }
+  for (const row of rows) {
+    const cell = document.createElement('span')
+    cell.className = 'score-n'
+    cell.textContent = row.value
+    node.append(cell)
+  }
+  return node
 }
 
 export function kidDetailBody({ stats, sex, perk, help, position, played, playedFailed }) {
@@ -175,10 +184,8 @@ export function kidDetailBody({ stats, sex, perk, help, position, played, played
     line.textContent = NO_GAMES_YET
     body.append(line)
   } else {
-    const list = document.createElement('div')
-    list.className = 'facts'
-    for (const row of careerRows(played)) list.append(factRow(row.label, row.value))
-    body.append(list)
+    const grid = careerGrid(played)
+    if (grid) body.append(grid)
   }
   body.append(kidDetailBars(stats))
   if (position) body.append(position)

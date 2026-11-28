@@ -628,7 +628,8 @@ input.num {
 
 .score-grid,
 .stat-grid,
-.standings-grid {
+.standings-grid,
+.career-grid {
   display: grid;
   width: 100%;
   max-width: 100%;
@@ -657,9 +658,14 @@ input.num {
   grid-template-columns: minmax(5.5em, 2.2fr) repeat(7, minmax(2.2em, 1fr));
 }
 
+.career-grid {
+  grid-template-columns: repeat(var(--career-cols, 9), minmax(2.5em, 1fr));
+}
+
 .score-grid > span,
 .stat-grid > span,
-.standings-grid > span {
+.standings-grid > span,
+.career-grid > span {
   min-width: 0;
   padding: 0.12em 0.2em;
   border-right: 1px solid #d0d0d0;
@@ -713,11 +719,12 @@ input.num {
   justify-self: stretch;
 }
 
-button.action {
-  border: 2px solid var(--mark);
-  padding: 8px 16px;
-  text-align: center;
-  flex: 0 0 auto;
+.details > .commissioner {
+  margin-top: 0;
+}
+
+.details > .commissioner > .section {
+  margin-top: 0;
 }
 
 .play-cards,

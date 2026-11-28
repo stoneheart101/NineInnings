@@ -1,4 +1,5 @@
 // Open chores for an active season. A finished chore is left off the list.
+// Locking the next game stays on that game's card, so it is not a chore.
 
 export function openChores({
   active = false,
@@ -6,35 +7,23 @@ export function openChores({
   nineFull = false,
   orderKnown = false,
   orderFull = false,
-  nextGameId = '',
-  locksKnown = false,
-  locked = false,
 } = {}) {
   if (!active) return []
-  const chores = []
   if (nineKnown && !nineFull) {
-    chores.push({
+    return [{
       id: 'assign',
       title: 'ASSIGN POSITIONS',
       action: 'ROSTER',
       note: 'THE NINE IS SHORT',
-    })
-  } else if (nineKnown && nineFull && orderKnown && !orderFull) {
-    chores.push({
+    }]
+  }
+  if (nineKnown && nineFull && orderKnown && !orderFull) {
+    return [{
       id: 'order',
       title: 'ASSIGN BATTING ORDER',
       action: 'ROSTER',
       note: 'THE ORDER IS SHORT',
-    })
+    }]
   }
-  if (nextGameId && locksKnown && !locked) {
-    chores.push({
-      id: 'lock',
-      title: 'LOCK THE NEXT GAME',
-      action: 'LOCK',
-      note: 'THE CARD IS STILL OPEN',
-      gameId: nextGameId,
-    })
-  }
-  return chores
+  return []
 }
