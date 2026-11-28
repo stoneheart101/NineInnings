@@ -54,6 +54,19 @@ export const KID_PERKS = [
   },
 ]
 
+export const FIELD_NOTE = 'YOU ONLY GET ONE HOME FIELD ADVANTAGE THIS WAY. OTHERS COME FROM KIDS. IT STAYS ON FOR EVERY HOME GAME. AN AWAY GAME DOES NOT USE IT. A GAME DOES NOT SPEND IT.'
+
+export const KID_FIELD_HEAD = 'ADVANTAGES FROM THE KIDS ON THE TEAM (DUPLICATES DO NOT STACK)'
+
+export function fieldIntro(chosen) {
+  if (chosen) return ''
+  return `PICK ONE. IT CANNOT BE CHANGED. ${FIELD_NOTE}`
+}
+
+export function kidFieldNote(same) {
+  return same ? 'THIS ONE IS ALREADY THE HOME FIELD.' : ''
+}
+
 export function perkById(id) {
   return HOME_PERKS.find((perk) => perk.id === id) || KID_PERKS.find((perk) => perk.id === id) || null
 }

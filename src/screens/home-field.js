@@ -2,10 +2,8 @@ import { supabase } from '../supabase.js'
 import { fetchHeld } from '../held-purse.js'
 import { closePopup, popupKind } from '../popup.js'
 import { WHY } from '../why.js'
-import { HOME_PERKS, perkById, perkChoices } from '../home-perk.js'
+import { HOME_PERKS, KID_FIELD_HEAD, fieldIntro, kidFieldNote, perkById, perkChoices } from '../home-perk.js'
 import { teamTabRow } from '../team-tabs.js'
-
-const NOTE = 'YOU ONLY GET ONE HOME FIELD ADVANTAGE THIS WAY. OTHERS COME FROM KIDS. IT STAYS ON FOR EVERY HOME GAME. AN AWAY GAME DOES NOT USE IT. A GAME DOES NOT SPEND IT.'
 
 function el(tag, className, text) {
   const node = document.createElement(tag)
@@ -79,7 +77,8 @@ export function renderHomeField(prompt, { teamId, setTeam, onDesk, onOpen }) {
   function fieldBlock() {
     const wrap = el('div', 'home-field')
     const chosen = perkById(state.team?.home_perk)
-    wrap.append(el('p', '', chosen ? `THIS CANNOT BE CHANGED. ${NOTE}` : `PICK ONE. IT CANNOT BE CHANGED. ${NOTE}`))
+    const intro = fieldIntro(chosen)
+    if (intro) wrap.append(el('p', '', intro))
     if (state.rosterError) wrap.append(el('p', 'alert', state.rosterError))
     const list = el('div', 'shelf-list')
     const shown = chosen ? [chosen] : HOME_PERKS
@@ -88,7 +87,7 @@ export function renderHomeField(prompt, { teamId, setTeam, onDesk, onOpen }) {
     if (state.perkError) wrap.append(el('p', 'alert', state.perkError))
     const brought = perkChoices(state.kids)
     if (!state.rosterError && brought.length) {
-      wrap.append(el('p', 'section', 'FROM THE KIDS'))
+      wrap.append(el('p', 'section', KID_FIELD_HEAD))
       const kids = el('div', 'shelf-list')
       for (const perk of brought) kids.append(kidCard(perk, chosen?.id || ''))
       wrap.append(kids)
@@ -124,9 +123,8 @@ export function renderHomeField(prompt, { teamId, setTeam, onDesk, onOpen }) {
     card.append(head)
     card.append(el('span', '', perk.blurb))
     card.append(el('span', '', `ON THE ROSTER: ${perk.kids.join(', ')}`))
-    card.append(el('span', '', chosenId && perk.id === chosenId
-      ? 'THIS ONE IS ALREADY THE HOME FIELD.'
-      : 'THIS ADDS ON AT HOME WHILE THAT KID IS ON THE TEAM.'))
+    const note = kidFieldNote(chosenId && perk.id === chosenId)
+    if (note) card.append(el('span', '', note))
     return card
   }
 

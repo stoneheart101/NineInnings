@@ -1,6 +1,8 @@
 // The lock card names the nine, then the batting order, then what is packed.
 // A saved card from before the batting order has no spots, so it reads in slot order.
 
+import { vsSides } from './played.js'
+
 const LABELS = [null, 'MOUND', 'CATCHER', 'FIRST', 'SECOND', 'THIRD', 'SHORT', 'LEFT', 'CENTER', 'RIGHT']
 
 function kidName(row) {
@@ -58,6 +60,80 @@ export function cardCopy(card) {
     return name || 'ITEM'
   })
   return { positions, order, items }
+}
+
+function nineSlots(slots) {
+  const bySlot = new Map()
+  for (const row of slots || []) {
+    const slot = Number(row?.slot)
+    if (!Number.isInteger(slot) || slot < 1 || slot > 9 || bySlot.has(slot)) continue
+    const next = { ...row }
+    delete next.sex
+    bySlot.set(slot, next)
+  }
+  const listed = []
+  for (let slot = 1; slot <= 9; slot += 1) listed.push(bySlot.get(slot) || { slot })
+  return listed
+}
+
+function linesCard(result, teamId) {
+  const lines = (Array.isArray(result?.lines) ? result.lines : []).filter((row) => row?.team_id === teamId)
+  if (!lines.length) return null
+  const slots = []
+  for (let slot = 1; slot <= 9; slot += 1) {
+    const row = lines.find((line) => Number(line?.slot) === slot)
+    const name = typeof row?.name === 'string' ? row.name.trim() : ''
+    if (!name) {
+      slots.push({ slot })
+      continue
+    }
+    const parts = name.split(/\s+/)
+    slots.push({
+      slot,
+      player_id: row.player_id || `slot-${slot}`,
+      given_name: parts[0] || 'KID',
+      family_name: parts.slice(1).join(' '),
+    })
+  }
+  return { slots }
+}
+
+function kept(lines, tail) {
+  return (lines || []).filter((line) => !line.endsWith(tail))
+}
+
+export function historyBlocks(cards, result, myTeamId) {
+  const away = result?.away
+  const home = result?.home
+  if (!away && !home) return []
+  const listed = Array.isArray(cards) ? cards : null
+  const cardFor = (teamId) => {
+    if (listed) {
+      const found = listed.find((row) => row?.team_id === teamId)
+      if (found && Array.isArray(found.slots)) return { slots: nineSlots(found.slots), fromCard: true }
+    }
+    const lined = linesCard(result, teamId)
+    return lined ? { ...lined, fromCard: false } : null
+  }
+  const side = (row) => ({
+    id: row?.team_id || '',
+    name: typeof row?.name === 'string' && row.name.trim() ? row.name.trim() : 'TEAM',
+    card: cardFor(row?.team_id),
+  })
+  const blocks = []
+  for (const item of vsSides(side(away), side(home), myTeamId || '')) {
+    if (!item.card) continue
+    const copy = cardCopy(item.card)
+    if (copy.error) {
+      blocks.push({ name: item.name, teamId: item.id, positions: [], order: [], error: copy.error })
+      continue
+    }
+    const positions = kept(copy.positions, 'EMPTY')
+    const order = item.card.fromCard ? kept(copy.order, 'OPEN') : []
+    if (!positions.length && !order.length) continue
+    blocks.push({ name: item.name, teamId: item.id, positions, order, error: '' })
+  }
+  return blocks
 }
 
 export function withLiveOrder(card, live) {

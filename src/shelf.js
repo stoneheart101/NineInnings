@@ -1,8 +1,14 @@
 export const AVAILABLE_NOTE = 'BOUGHT FOR AND USED IN THE NEXT GAME ONLY (OFFICIAL OR PRACTICE)'
 
+const SHELF_COPY = {
+  extra_baseballs: 'A SPARE BALL CUTS DOWN ON FIELDING ERRORS.',
+  metal_bat: 'ONE KID GETS A LITTLE MORE POP.',
+}
+
 export function shelfBlurb(item) {
+  if (SHELF_COPY[item?.id]) return SHELF_COPY[item.id]
   const blurb = typeof item?.blurb === 'string' ? item.blurb.trim() : ''
-  if (item?.id === 'metal_bat' || blurb.includes('SERIES')) return 'ONE BAT FOR THE NEXT GAME'
+  if (blurb.includes('SERIES')) return SHELF_COPY.metal_bat
   return blurb
 }
 

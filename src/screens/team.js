@@ -226,8 +226,6 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onOpen }) {
     const head = el('div', 'card-head')
     const title = el('span', 'kid-title')
     title.append(el('span', nameClass(kid.home_perk), kidLabel(kid)))
-    if (kid.sex === 'M') title.append(el('span', 'sex-m', 'M'))
-    else if (kid.sex === 'F') title.append(el('span', 'season-role', 'F'))
     if (kid.tryout_status === 'playing') title.append(el('span', 'tryout-mark', 'TRYOUT'))
     head.append(title)
     const release = el('button', '', 'RELEASE')

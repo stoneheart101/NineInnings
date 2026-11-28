@@ -258,8 +258,6 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, heading = true 
     const title = el('span', 'kid-title')
     const nick = kid.nickname ? ` "${kid.nickname}"` : ''
     title.append(el('span', nameClass(kid.home_perk), `${kidName(kid)}${nick}`))
-    if (kid.sex === 'M') title.append(el('span', 'sex-m', 'M'))
-    else if (kid.sex === 'F') title.append(el('span', 'season-role', 'F'))
     head.append(title)
     const actions = el('div', 'card-actions')
     actions.append(detailsButton(() => {

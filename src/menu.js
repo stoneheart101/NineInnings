@@ -1,4 +1,4 @@
-// The signed-in menu is DASH, the open season, and this coach's team.
+// The signed-in menu is DASH, this coach's team, and the open season.
 export function draftIsActive(season, draft) {
   if (season?.status !== 'drafting') return false
   if (!draft) return true
@@ -27,19 +27,19 @@ export function deskMenu({ openSeasonId = '', teamId = '', place = 'list', draft
       on: onDashboard,
     },
     {
+      id: 'team',
+      label: club || 'TEAM',
+      shrink: Boolean(club),
+      ...(teamId ? { path: `/teams/${teamId}`, section: '' } : joined),
+      on: place === 'roster' || place === 'clubhouse' || place === 'field',
+    },
+    {
       id: 'seasons',
       label: named || 'SEASON',
       shrink: Boolean(named),
       path: seasonPath,
       section: seasonSection,
       on: onSeason,
-    },
-    {
-      id: 'team',
-      label: club || 'TEAM',
-      shrink: Boolean(club),
-      ...(teamId ? { path: `/teams/${teamId}`, section: '' } : joined),
-      on: place === 'roster' || place === 'clubhouse' || place === 'field',
     },
   ]
 }

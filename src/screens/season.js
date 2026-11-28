@@ -26,7 +26,7 @@ import { placeLine, rewardLine, rewardVersions, rewardsReady, sideOf } from '../
 import { nameClass, perkHelp, perkLine } from '../home-perk.js'
 import { CLUB_NAME_ERROR, CLUB_NAME_LIMIT, cleanClubName, clubNameOk } from '../club-name.js'
 import { KID_STATS, detailsButton, showKidPopup } from '../kid-details.js'
-import { sortedByStat, statSortRow } from '../stat-sort.js'
+import { filterBar, sortedByStat, statSortRow } from '../stat-sort.js'
 
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
 
@@ -900,7 +900,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
   }
 
   function scheduleFilter() {
-    const row = el('div', 'sort-row')
+    const buttons = []
     for (const [view, label] of [['mine', 'MY GAMES'], ['all', 'ALL GAMES']]) {
       const on = (state.gamesView === 'mine' ? 'mine' : 'all') === view
       const button = el('button', on ? 'on' : '', label)
@@ -910,9 +910,9 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         state.gamesView = nextScheduleView(state.gamesView, view)
         paint()
       })
-      row.append(button)
+      buttons.push(button)
     }
-    return row
+    return filterBar(buttons)
   }
 
   function form() {
@@ -1199,8 +1199,6 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const head = el('div', 'card-head')
     const title = el('span', 'kid-title')
     title.append(el('span', nameClass(kid.home_perk), kidName(kid)))
-    if (kid.sex === 'M') title.append(el('span', 'sex-m', 'M'))
-    else if (kid.sex === 'F') title.append(el('span', 'season-role', 'F'))
     head.append(title)
     const actions = el('div', 'card-actions')
     const team = myTeam()

@@ -1,7 +1,8 @@
 import { supabase } from '../supabase.js'
 import { fetchHeld } from '../held-purse.js'
 import { clockLabel } from '../forecast.js'
-import { headed, reviewNotes, scoreNodes, sidedTitle, usedNodes } from '../summary.js'
+import { headed, lineupNodes, reviewNotes, scoreNodes, sidedTitle, usedNodes } from '../summary.js'
+import { historyBlocks } from '../lineup-card.js'
 import { homePerkForGame, homePerkIdsForGame } from '../home-perk.js'
 import { forfeitCall } from '../forfeit.js'
 import { vsSides } from '../played.js'
@@ -29,6 +30,8 @@ export function renderReport(prompt, { gameId, setTeam, onDesk }) {
     usedFailed: false,
     locks: [],
     locksFailed: false,
+    lineups: [],
+    lineupsFailed: false,
     liveKidPerks: [],
     held: { bottlecaps: 0, reputation: 0 },
   }
@@ -110,6 +113,13 @@ export function renderReport(prompt, { gameId, setTeam, onDesk }) {
         if (used.length) box.append(headed('used-items', 'USED', used))
       }
     }
+    if (finished) {
+      const blocks = historyBlocks(state.lineupsFailed ? null : state.lineups, game.result, state.myTeam?.id || '')
+      const played = lineupNodes(blocks, state.myTeam?.id || '', game.away_team_id, game.home_team_id)
+      const hasKids = Array.isArray(game.result?.lines) && game.result.lines.some((row) => row?.name)
+      if (state.lineupsFailed && hasKids && !played.length) box.append(el('p', 'alert', 'THE LINEUPS DID NOT LOAD'))
+      if (played.length) box.append(headed('played-lineups', '', played))
+    }
     if (state.error) box.append(el('p', 'alert', state.error))
     prompt.append(box)
   }
@@ -124,16 +134,19 @@ export function renderReport(prompt, { gameId, setTeam, onDesk }) {
   }
 
   async function load() {
-    const [session, gameRes, usedRes, lockRes] = await Promise.all([
+    const [session, gameRes, usedRes, lockRes, lineupRes] = await Promise.all([
       supabase.auth.getSession(),
       supabase.from('games').select('id, season_id, home_team_id, away_team_id, starts_at, status, is_practice, weather, result, narrative').eq('id', gameId).maybeSingle(),
       supabase.rpc('used_clubhouse_items', { game_id: gameId }),
       supabase.from('lineup_locks').select('team_id, home_perk, kid_perks').eq('game_id', gameId),
+      supabase.rpc('game_lineups', { game_id: gameId }),
     ])
     if (prompt.dataset.paint !== token) return
     state.userId = session.data.session?.user?.id ?? ''
     state.locksFailed = Boolean(lockRes.error)
     state.locks = lockRes.error ? [] : (lockRes.data || [])
+    state.lineupsFailed = Boolean(lineupRes.error)
+    state.lineups = lineupRes.error || !Array.isArray(lineupRes.data) ? [] : lineupRes.data
     state.usedFailed = Boolean(usedRes.error)
     state.used = usedRes.error || !Array.isArray(usedRes.data) ? [] : usedRes.data
     if (gameRes.error) {

@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { homeFieldLine, homePerkForGame, nameClass, perkChoices, perkHelp, perkLine } from './home-perk.js'
+import { KID_FIELD_HEAD, fieldIntro, homeFieldLine, homePerkForGame, kidFieldNote, nameClass, perkChoices, perkHelp, perkLine } from './home-perk.js'
+
+test('a chosen home field drops the explanation, and kid advantages name the roster', () => {
+  assert.equal(fieldIntro(null).startsWith('PICK ONE. IT CANNOT BE CHANGED.'), true)
+  assert.equal(fieldIntro({ id: 'short_fence' }), '')
+  assert.equal(KID_FIELD_HEAD, 'ADVANTAGES FROM THE KIDS ON THE TEAM (DUPLICATES DO NOT STACK)')
+  assert.equal(kidFieldNote(false), '')
+  assert.equal(kidFieldNote(true), 'THIS ONE IS ALREADY THE HOME FIELD.')
+  assert.equal(fieldIntro(null).includes('THIS ADDS ON AT HOME'), false)
+})
 
 test('a perk names itself on the kid and on the home game', () => {
   assert.equal(perkLine('moms_muffins'), "BRINGS MOM'S MUFFINS")

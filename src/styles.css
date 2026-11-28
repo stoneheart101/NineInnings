@@ -236,6 +236,7 @@ body {
 .tabs button.on:not(:disabled),
 .subtabs button.on,
 .sort-row button.on,
+.filter-row button.on,
 .coach-season.on {
   background: var(--mark);
   color: #000;
@@ -622,7 +623,8 @@ input.num {
 
 .side-box > .section:first-child,
 .box-score > .section:first-child,
-.used-items > .section:first-child {
+.used-items > .section:first-child,
+.played-lineups > .section:first-child {
   margin-top: 0;
 }
 
@@ -939,12 +941,50 @@ button.edge {
   width: 100%;
 }
 
-.sort-row {
+.sort-row,
+.filter-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.35em;
   width: 100%;
+  min-width: 0;
   margin: 2px 0 6px;
+}
+
+.filter-row {
+  padding: 1px 0.35em;
+  border: 1px solid var(--ink);
+  font-size: clamp(13px, 3.4cqi, 0.7em);
+}
+
+.filter-name {
+  flex: 0 0 auto;
+  color: var(--mark);
+}
+
+.filter-choices {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.15em;
+  min-width: 0;
+}
+
+.filter-choices button {
+  flex: 0 0 auto;
+  padding: 0 0.08em;
+  border: 0;
+  border-bottom: 1px solid var(--ink);
+  text-align: center;
+  white-space: nowrap;
+  line-height: 1.15;
+}
+
+.filter-choices button.on {
+  border-bottom-color: #000;
 }
 
 

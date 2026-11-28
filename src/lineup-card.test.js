@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cardCopy, orderLine, positionLine, withLiveOrder } from './lineup-card.js'
+import { cardCopy, historyBlocks, orderLine, positionLine, withLiveOrder } from './lineup-card.js'
 
 function kid(slot, order, name) {
   const [given, family] = name.split(' ')
@@ -100,4 +100,60 @@ test('a fresh lock picks up the order the coach just saved', () => {
   assert.equal(withLiveOrder(card, { slots: [] }), card)
   const kept = withLiveOrder({ slots: [{ slot: 1, player_id: 'a', batting_order: 4 }] }, live)
   assert.equal(kept.slots[0].batting_order, 4)
+})
+
+test('a finished game lists positions and the batting order, with this coach first', () => {
+  const away = 'away-team'
+  const home = 'home-team'
+  const slots = (order) => order.map((row, index) => ({
+    slot: index + 1,
+    batting_order: row.spot,
+    player_id: row.id,
+    given_name: row.given,
+    family_name: row.family,
+    sex: 'M',
+  }))
+  const blocks = historyBlocks([
+    {
+      team_id: away,
+      slots: slots([
+        { id: 'a1', spot: 2, given: 'ACE', family: 'ONE' },
+        { id: 'a2', spot: 1, given: 'BEE', family: 'TWO' },
+      ]),
+    },
+    {
+      team_id: home,
+      slots: slots([
+        { id: 'h1', spot: 1, given: 'JO', family: 'LEE' },
+      ]),
+    },
+  ], {
+    away: { team_id: away, name: 'GOONIES' },
+    home: { team_id: home, name: 'RIVER RATS' },
+  }, home)
+  assert.deepEqual(blocks.map((block) => block.name), ['RIVER RATS', 'GOONIES'])
+  assert.equal(blocks[0].positions[0], 'MOUND — JO LEE')
+  assert.equal(blocks[0].positions.join(' ').includes(' M'), false)
+  assert.deepEqual(blocks[0].order, ['1 — MOUND — JO LEE'])
+  assert.equal(blocks[1].positions[0], 'MOUND — ACE ONE')
+  assert.equal(blocks[1].positions[1], 'CATCHER — BEE TWO')
+  assert.equal(blocks[1].order[0], '1 — CATCHER — BEE TWO')
+  assert.equal(blocks[1].order[1], '2 — MOUND — ACE ONE')
+})
+
+test('without a locked card the positions come from the line and the order stays off', () => {
+  const blocks = historyBlocks([], {
+    away: { team_id: 'away', name: 'GOONIES' },
+    home: { team_id: 'home', name: 'RIVER RATS' },
+    lines: [
+      { team_id: 'away', slot: 1, player_id: 'a', name: 'ACE ONE' },
+      { team_id: 'home', slot: 7, player_id: 'h', name: 'JO LEE' },
+    ],
+  }, '')
+  assert.equal(blocks[0].name, 'GOONIES')
+  assert.deepEqual(blocks[0].positions, ['MOUND — ACE ONE'])
+  assert.deepEqual(blocks[0].order, [])
+  assert.deepEqual(blocks[1].positions, ['LEFT — JO LEE'])
+  assert.deepEqual(blocks[1].order, [])
+  assert.deepEqual(historyBlocks(null, { away: { team_id: 'away', name: 'GOONIES' }, home: { team_id: 'home', name: 'RATS' } }, ''), [])
 })

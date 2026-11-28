@@ -1,14 +1,14 @@
 import { supabase } from '../supabase.js'
 import { fetchHeld } from '../held-purse.js'
 import { clockLabel, deskForecast } from '../forecast.js'
-import { headed, reviewNotes, scoreNodes, sidedTitle, usedNodes } from '../summary.js'
+import { headed, lineupNodes, reviewNotes, scoreNodes, sidedTitle, usedNodes } from '../summary.js'
 import { bindChanges, gameIsFinal, matchupChanges } from '../live.js'
 import { filledNine, filledOrder } from '../nine.js'
 import { WHY, lockReason } from '../why.js'
 import { homePerkForGame, homePerkIdsForGame } from '../home-perk.js'
 import { forfeitCall } from '../forfeit.js'
 import { vsSides } from '../played.js'
-import { cardCopy, withLiveOrder } from '../lineup-card.js'
+import { cardCopy, historyBlocks, withLiveOrder } from '../lineup-card.js'
 
 function el(tag, className, text) {
   const node = document.createElement(tag)
@@ -92,6 +92,8 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
     itemsFailed: false,
     used: [],
     usedFailed: false,
+    lineups: [],
+    lineupsFailed: false,
     lockFailed: false,
     liveKidPerks: [],
     nextGameId: null,
@@ -235,6 +237,13 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
     if (state.lockFailed) box.append(el('p', 'alert', 'THE LOCKS DID NOT LOAD'))
     if (state.cardError && !state.card && !mineLocked()) box.append(el('p', 'alert', state.cardError))
     if (state.error) box.append(el('p', 'alert', state.error))
+    if (summary) {
+      const blocks = historyBlocks(state.lineupsFailed ? null : state.lineups, game.result, state.myTeam?.id || '')
+      const played = lineupNodes(blocks, state.myTeam?.id || '', game.away_team_id, game.home_team_id)
+      const hasKids = Array.isArray(game.result?.lines) && game.result.lines.some((row) => row?.name)
+      if (state.lineupsFailed && hasKids && !played.length) box.append(el('p', 'alert', 'THE LINEUPS DID NOT LOAD'))
+      if (played.length) box.append(headed('played-lineups', '', played))
+    }
     prompt.append(box)
   }
 
@@ -358,17 +367,20 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
   }
 
   async function load() {
-    const [session, gameRes, lockRes, cardRes, usedRes] = await Promise.all([
+    const [session, gameRes, lockRes, cardRes, usedRes, lineupRes] = await Promise.all([
       supabase.auth.getSession(),
       supabase.from('games').select('id, season_id, home_team_id, away_team_id, starts_at, status, weather, is_practice, result, narrative').eq('id', gameId).maybeSingle(),
       supabase.from('lineup_locks').select('game_id, team_id, locked_at, home_perk, kid_perks').eq('game_id', gameId),
       supabase.rpc('own_locked_card', { game_id: gameId }),
       supabase.rpc('used_clubhouse_items', { game_id: gameId }),
+      supabase.rpc('game_lineups', { game_id: gameId }),
     ])
     if (prompt.dataset.paint !== token) return
     state.userId = session.data.session?.user?.id ?? ''
     state.lockFailed = Boolean(lockRes.error)
     state.locks = lockRes.error ? [] : (lockRes.data || [])
+    state.lineupsFailed = Boolean(lineupRes.error)
+    state.lineups = lineupRes.error || !Array.isArray(lineupRes.data) ? [] : lineupRes.data
     state.cardError = cardRes.error ? (cardRes.error.message || 'THE CARD DID NOT LOAD').toUpperCase() : ''
     state.card = cardRes.error ? null : cardRes.data
     state.usedFailed = Boolean(usedRes.error)

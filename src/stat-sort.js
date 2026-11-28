@@ -19,9 +19,23 @@ export function sortedByStat(kids, stat) {
   })
 }
 
-export function statSortRow(active, onSort) {
+export function filterBar(controls) {
   const row = document.createElement('div')
-  row.className = 'sort-row'
+  row.className = 'filter-row'
+  row.setAttribute('role', 'group')
+  row.setAttribute('aria-label', 'FILTER')
+  const name = document.createElement('span')
+  name.className = 'filter-name'
+  name.textContent = 'FILTER'
+  const choices = document.createElement('div')
+  choices.className = 'filter-choices'
+  for (const control of controls || []) choices.append(control)
+  row.append(name, choices)
+  return row
+}
+
+export function statSortRow(active, onSort) {
+  const buttons = []
   for (const [stat, label] of KID_STATS) {
     const link = document.createElement('button')
     link.type = 'button'
@@ -29,7 +43,7 @@ export function statSortRow(active, onSort) {
     link.textContent = label
     link.setAttribute('aria-pressed', active === stat ? 'true' : 'false')
     link.addEventListener('click', () => onSort(nextStatSort(active, stat)))
-    row.append(link)
+    buttons.push(link)
   }
-  return row
+  return filterBar(buttons)
 }

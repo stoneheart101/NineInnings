@@ -119,6 +119,27 @@ export function reviewNotes(game, extras) {
   return [el('p', 'alert', 'THE WRITEUP DID NOT LOAD')]
 }
 
+export function lineupNodes(blocks, myTeamId, awayId, homeId) {
+  const nodes = []
+  for (const block of blocks || []) {
+    const tone = scoreTone(block.teamId, myTeamId, awayId, homeId)
+    nodes.push(el('p', tone ? `section ${tone}` : 'section', block.name))
+    if (block.error) {
+      nodes.push(el('p', 'alert', block.error))
+      continue
+    }
+    if (block.positions.length) {
+      nodes.push(el('p', 'section', 'POSITIONS'))
+      for (const line of block.positions) nodes.push(el('p', tone ? `card-line ${tone}` : 'card-line', line))
+    }
+    if (block.order.length) {
+      nodes.push(el('p', 'section', 'BATTING ORDER'))
+      for (const line of block.order) nodes.push(el('p', tone ? `card-line ${tone}` : 'card-line', line))
+    }
+  }
+  return nodes
+}
+
 export function scoreNodes(result, myTeamId = '') {
   const box = boxScore(result)
   if (!box) return [el('p', 'alert', 'THE LINE DID NOT LOAD')]

@@ -6,8 +6,9 @@ test('available items are bought for the next game only', () => {
   assert.equal(AVAILABLE_NOTE, 'BOUGHT FOR AND USED IN THE NEXT GAME ONLY (OFFICIAL OR PRACTICE)')
 })
 
-test('the metal bat card does not talk about a series', () => {
-  assert.equal(shelfBlurb({ id: 'metal_bat', blurb: 'ONE BAT FOR A THREE GAME SERIES' }), 'ONE BAT FOR THE NEXT GAME')
+test('extra baseballs name the errors, and the metal bat is for one kid', () => {
+  assert.equal(shelfBlurb({ id: 'extra_baseballs', blurb: 'A FEW MORE BALLS FOR THE NEXT GAME' }), 'A SPARE BALL CUTS DOWN ON FIELDING ERRORS.')
+  assert.equal(shelfBlurb({ id: 'metal_bat', blurb: 'ONE BAT FOR A THREE GAME SERIES' }), 'ONE KID GETS A LITTLE MORE POP.')
   assert.equal(shelfBlurb({ id: 'ice_pops', blurb: 'COLD TREATS FOR A HOT AFTERNOON' }), 'COLD TREATS FOR A HOT AFTERNOON')
 })
 
