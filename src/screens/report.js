@@ -132,6 +132,7 @@ export function renderReport(prompt, { gameId, setTeam, onDesk }) {
   function onKid(playerId, name) {
     openListedKid({
       kids: state.kids,
+      cards: state.lineups,
       games: state.games,
       gamesFailed: state.gamesFailed,
       id: playerId,
