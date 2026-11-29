@@ -68,6 +68,10 @@ export function raiseDue(personal, standing, purse) {
   return null
 }
 
+export function firstBidCaps() {
+  return 1
+}
+
 export function bidLabel(due) {
   const caps = Number(due?.bottlecaps)
   if (!Number.isInteger(caps) || caps < 0) return ''

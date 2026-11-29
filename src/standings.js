@@ -29,3 +29,26 @@ export function rankStandings(rows) {
   })
   return list.map((row, index) => ({ ...row, rank: index + 1 }))
 }
+
+// Practice wins and losses for one club. Official games and dev games stay out.
+export function practiceStanding(games, teamId) {
+  const id = typeof teamId === 'string' ? teamId : ''
+  if (!id || !Array.isArray(games)) return null
+  let wins = 0
+  let losses = 0
+  for (const game of games) {
+    if (!game?.is_practice || game.dev) continue
+    if (game.home_team_id !== id && game.away_team_id !== id) continue
+    const winner = game.result?.winner
+    if (winner !== 'home' && winner !== 'away') continue
+    const side = game.home_team_id === id ? 'home' : 'away'
+    if (winner === side) wins += 1
+    else losses += 1
+  }
+  return {
+    name: 'MY PRACTICE GAMES',
+    wins,
+    losses,
+    practice: true,
+  }
+}

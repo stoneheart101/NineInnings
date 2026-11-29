@@ -2,8 +2,10 @@ import { supabase } from '../supabase.js'
 import { fetchHeld } from '../held-purse.js'
 import { closePopup, popupKind } from '../popup.js'
 import { WHY } from '../why.js'
-import { HOME_PERKS, KID_FIELD_HEAD, fieldIntro, kidFieldNote, perkById, perkChoices } from '../home-perk.js'
+import { HOME_PERKS, KID_FIELD_HEAD, fieldIntro, kidFieldNote, perkById, perkChoices, perkHelp, perkLine } from '../home-perk.js'
 import { teamTabRow } from '../team-tabs.js'
+import { showKidPopup } from '../kid-details.js'
+import { contentSkeleton } from '../skeleton.js'
 
 function el(tag, className, text) {
   const node = document.createElement(tag)
@@ -33,15 +35,21 @@ export function renderHomeField(prompt, { teamId, setTeam, onDesk, onOpen }) {
     mine: false,
     loaded: false,
     held: { bottlecaps: 0, reputation: 0 },
+    games: [],
+    gamesFailed: false,
+    detailKid: null,
   }
 
   function paint() {
     if (prompt.dataset.paint !== token) return
-    if (popupKind() !== 'coach' && popupKind() !== 'season' && popupKind() !== 'join') closePopup()
+    if (popupKind() !== 'coach' && popupKind() !== 'season' && popupKind() !== 'join' && popupKind() !== 'kid') closePopup()
     prompt.replaceChildren()
     const box = el('div', 'choices')
 
-    if (!state.loaded) return
+    if (!state.loaded) {
+      prompt.append(contentSkeleton())
+      return
+    }
     if (state.missing || !state.team) {
       setTeam?.(null)
       onDesk?.({ seasonId: '', teamId: '' })
@@ -72,6 +80,28 @@ export function renderHomeField(prompt, { teamId, setTeam, onDesk, onOpen }) {
     if (state.error) box.append(el('p', 'alert', state.error))
     if (box.childNodes.length) prompt.append(box)
     prompt.append(fieldBlock())
+    presentKid()
+  }
+
+  function presentKid() {
+    const kid = state.detailKid
+    if (!kid) {
+      if (popupKind() === 'kid') closePopup()
+      return
+    }
+    const nick = kid.nickname ? ` "${kid.nickname}"` : ''
+    showKidPopup({
+      id: kid.id,
+      name: `${kid.name}${nick}`,
+      stats: kid.stats,
+      sex: kid.sex,
+      perk: perkLine(kid.perk),
+      help: perkHelp(kid.perk),
+      homeHelp: Boolean(perkLine(kid.perk)),
+      games: state.games,
+      gamesFailed: state.gamesFailed,
+      onClose() { state.detailKid = null },
+    })
   }
 
   function fieldBlock() {
@@ -122,7 +152,19 @@ export function renderHomeField(prompt, { teamId, setTeam, onDesk, onOpen }) {
     head.append(el('span', 'card-title', perk.label))
     card.append(head)
     card.append(el('span', '', perk.blurb))
-    card.append(el('span', '', `ON THE ROSTER: ${perk.kids.join(', ')}`))
+    const names = el('span', 'roster-names')
+    names.append(document.createTextNode('ON THE ROSTER: '))
+    perk.kids.forEach((kid, index) => {
+      if (index) names.append(document.createTextNode(', '))
+      const button = el('button', 'kid-name', kid.name)
+      button.type = 'button'
+      button.addEventListener('click', () => {
+        state.detailKid = kid
+        presentKid()
+      })
+      names.append(button)
+    })
+    card.append(names)
     const note = kidFieldNote(chosenId && perk.id === chosenId)
     if (note) card.append(el('span', '', note))
     return card
@@ -187,15 +229,22 @@ export function renderHomeField(prompt, { teamId, setTeam, onDesk, onOpen }) {
       paint()
       return
     }
-    const [kids, held] = await Promise.all([
+    const [kids, held, games] = await Promise.all([
       supabase
         .from('players')
-        .select('id, given_name, family_name, home_perk')
-        .eq('team_id', teamId),
+        .select('id, given_name, family_name, nickname, sex, base_stats, home_perk')
+        .eq('team_id', teamId)
+        .eq('season_id', team.data.season_id),
       fetchHeld(supabase, teamId),
+      supabase
+        .from('games')
+        .select('id, result')
+        .eq('season_id', team.data.season_id),
     ])
     if (prompt.dataset.paint !== token) return
     state.held = held
+    state.gamesFailed = Boolean(games.error)
+    state.games = games.error ? [] : (games.data || [])
     if (kids.error) {
       state.kids = []
       state.rosterError = 'THE ROSTER DID NOT LOAD.'

@@ -7,7 +7,7 @@ import { draftIsActive } from '../menu.js'
 import { forfeitCall } from '../forfeit.js'
 import { gameKind, historyPage, narrativeLead, playedGames, playedScore, vsSides } from '../played.js'
 import { recapClose } from '../recap.js'
-import { rankStandings } from '../standings.js'
+import { practiceStanding, rankStandings } from '../standings.js'
 import { closeDraft, renderDraft } from './draft.js'
 import { closePopup, mountPopup, popupKind } from '../popup.js'
 import { sameSeasonName } from '../season-name.js'
@@ -18,7 +18,7 @@ import { bindChanges, seasonPendingChanges, seasonReadyChanges } from '../live.j
 import { openChores } from '../chores.js'
 import { filledNine, filledOrder } from '../nine.js'
 import { WHY, deleteReason, scrimmageReason } from '../why.js'
-import { bidLabel, raiseLabel, recruitPrice } from '../recruit-price.js'
+import { bidLabel, firstBidCaps, raiseLabel, recruitPrice } from '../recruit-price.js'
 import { coachesWaiting, compareRecruits, highBidNote, leaveLabel, tryoutWaitLine } from '../recruit-board.js'
 import { heldPurse } from '../held-purse.js'
 import { placeLine, rewardLine, rewardVersions, rewardsReady, sideOf } from '../game-purse.js'
@@ -26,6 +26,7 @@ import { nameClass, perkHelp, perkLine } from '../home-perk.js'
 import { CLUB_NAME_ERROR, CLUB_NAME_LIMIT, cleanClubName, clubNameOk } from '../club-name.js'
 import { KID_STATS, detailsButton, markSeenCard, showKidPopup } from '../kid-details.js'
 import { filterBar, sortedByStat, statSortRow } from '../stat-sort.js'
+import { contentSkeleton } from '../skeleton.js'
 
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
 
@@ -44,7 +45,7 @@ function draftComplete(season, draft) {
   return season?.status === 'drafting' && draftIsComplete(draft)
 }
 
-const SEASON_COLUMNS = 'id, name, commissioner_id, status, official_weekdays, practice_every_days, weeks, draft_rounds, roster_cap'
+const SEASON_COLUMNS = 'id, name, commissioner_id, status, official_weekdays, practice_every_days, weeks, draft_rounds, roster_cap, dev_mode'
 
 let seasonRoom = null
 let seasonPendingRoom = null
@@ -68,9 +69,16 @@ function fact(label, value) {
   return row
 }
 
-function practiceValue(days) {
-  const count = Number(days)
+function practiceValue(season) {
+  if (season?.dev_mode) return 'UNLIMITED'
+  const count = Number(season?.practice_every_days)
   return count === 1 ? 'EVERY DAY' : `EVERY ${count} DAYS`
+}
+
+function commissionerName(season) {
+  const row = Array.isArray(season?.commissioner) ? season.commissioner[0] : season?.commissioner
+  const name = typeof row?.coach_name === 'string' ? row.coach_name.trim() : ''
+  return (name || 'COACH').toUpperCase()
 }
 
 function weeksValue(weeks) {
@@ -144,6 +152,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     deleteTyped: '',
     deleteError: '',
     detailId: '',
+    confirmTryout: '',
     seenId: '',
     recruitSort: '',
     gamesView: 'all',
@@ -165,6 +174,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     host.replaceChildren()
     if (!state.loaded) {
       if (keptDraft) closeDraft()
+      host.append(contentSkeleton())
       return
     }
     const season = !state.missing ? state.season : null
@@ -250,7 +260,36 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     host.append(box)
     const deleting = Boolean(state.confirmDelete && season && season.commissioner_id === state.userId)
     if (deleting) deletePopup(season)
+    else if (state.confirmTryout) tryoutPopup()
     else if (visible !== 'draft') presentKid()
+  }
+
+  function tryoutPopup() {
+    const kid = (state.kids || []).find((item) => item.id === state.confirmTryout)
+    if (!kid) {
+      state.confirmTryout = ''
+      if (popupKind() !== 'kid') closePopup()
+      return
+    }
+    mountPopup(host, {
+      title: 'TRYOUT',
+      note: 'THE KID WILL JOIN FOR FREE THE TEAM WITH THE LEAST REP THAT WANTS THEM. IF THAT TEAM DOES NOT WIN THE KID\'S FIRST GAME, THE KID WILL LEAVE AND GO BACK TO RECRUITING FOR A BID.',
+      actions: [
+        {
+          label: 'PROCEED',
+          onClick() {
+            closePopup()
+            onBid('tryout', kid.id)
+          },
+        },
+        { label: 'BACK', onClick() { closePopup() } },
+      ],
+      onClose() {
+        if (!state.confirmTryout) return
+        state.confirmTryout = ''
+        paint()
+      },
+    })
   }
 
   function presentKid() {
@@ -281,11 +320,11 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const facts = el('div', 'facts')
     facts.append(
       fact('OFFICIAL DAYS', days.join(' ') || 'NONE'),
-      fact('PRACTICE', practiceValue(season.practice_every_days)),
+      fact('PRACTICE', practiceValue(season)),
       fact('WEEKS', weeksValue(season.weeks)),
       fact('DRAFT', roundsValue(season.draft_rounds)),
+      fact('COMMISSIONER', commissionerName(season)),
     )
-    if (season.commissioner_id === state.userId) facts.append(fact('COMMISSIONER', 'YOU'))
     card.append(
       el('p', 'season-status', statusLabel(season, state.draftFailed ? null : state.draft)),
       facts,
@@ -432,11 +471,12 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       card.append(el('p', '', 'STANDINGS OPEN ON PLAY BALL'))
       return card
     }
-    card.append(standingsGrid(rows))
+    const practice = practiceStanding(state.gamesFailed ? null : state.games, myTeam()?.id)
+    card.append(standingsGrid(rows, practice))
     return card
   }
 
-  function standingsGrid(rows) {
+  function standingsGrid(rows, practice) {
     const node = el('div', 'standings-grid')
     const mine = myTeam()?.id || ''
     for (const label of ['', '', 'W', 'L', 'REP', 'BC']) node.append(el('span', 'score-h', label))
@@ -448,6 +488,14 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       node.append(el('span', `score-n${tone}`, String(row.losses)))
       node.append(el('span', `score-n${tone}`, String(row.reputation)))
       node.append(el('span', `score-n${tone}`, String(row.bottlecaps)))
+    }
+    if (practice) {
+      node.append(el('span', 'score-n', ''))
+      node.append(el('span', 'score-name', practice.name))
+      node.append(el('span', 'score-n', String(practice.wins)))
+      node.append(el('span', 'score-n', String(practice.losses)))
+      node.append(el('span', 'score-n', ''))
+      node.append(el('span', 'score-n', ''))
     }
     return node
   }
@@ -590,6 +638,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         everyDays: season?.practice_every_days,
         lastPractice: lastPracticeAt(team.id),
         now: Date.now(),
+        unlimited: Boolean(season?.dev_mode),
       })
     const busy = state.scrimmageBusy
     const known = state.kids != null && !state.lineupFailed
@@ -601,7 +650,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     if (state.lineupFailed) wrap.append(el('p', 'alert', 'THE LINEUP DID NOT LOAD'))
     const practice = el('div', 'play-link')
     practice.append(playLink(
-      neighborhoodPlayLabel(season?.practice_every_days),
+      neighborhoodPlayLabel(season?.practice_every_days, Boolean(season?.dev_mode)),
       () => startScrimmage('start_practice', 'practice', !gate.open || !ready),
       !gate.open || busy || !ready,
     ))
@@ -609,18 +658,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const practiceWhy = scrimmageReason({ busy, open: gate.open, full, order: orderFull, known })
     if (practiceWhy) practice.append(el('p', 'why', practiceWhy))
     if (state.scrimmageKind === 'practice' && state.scrimmageError) practice.append(el('p', 'alert', state.scrimmageError))
-    const dev = el('div', 'play-link')
-    const devActive = season?.status === 'active'
-    dev.append(playLink(
-      'PLAY A DEV GAME',
-      () => startScrimmage('start_dev_game', 'dev', !devActive || !ready),
-      !devActive || busy || !ready,
-    ))
-    if (!devActive) dev.append(el('p', '', 'PRACTICE STARTS WHEN THE SEASON DOES'))
-    const devWhy = scrimmageReason({ busy, open: devActive, full, order: orderFull, known })
-    if (devWhy) dev.append(el('p', 'why', devWhy))
-    if (state.scrimmageKind === 'dev' && state.scrimmageError) dev.append(el('p', 'alert', state.scrimmageError))
-    wrap.append(practice, dev)
+    wrap.append(practice)
     return wrap
   }
 
@@ -1005,7 +1043,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     if (!price || !team) return 'THE PRICE DID NOT LOAD'
     const bid = openBid(kid)
     if (offerFor(bid, team.id)) return ''
-    const caps = bid ? Math.max(price.bottlecaps, Number(bid.bottlecap_bid) || 0) : price.bottlecaps
+    const caps = bid ? Math.max(firstBidCaps(), Number(bid.bottlecap_bid) || 0) : firstBidCaps()
     if (!canPay(team, bidPurse(price, caps))) return 'CANNOT AFFORD THIS KID'
     return ''
   }
@@ -1084,7 +1122,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     }
     const price = coachPrice(kid)
     const standingCaps = Number(bid.bottlecap_bid) || 0
-    const nextCaps = price ? Math.max(price.bottlecaps, standingCaps + 1) : null
+    const nextCaps = price ? standingCaps + 1 : null
     const pay = bidPurse(price, nextCaps)
     const full = rosterFull()
     const shortRep = Boolean(pay && Number(team?.reputation) < 1)
@@ -1115,6 +1153,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     state.bidError = ''
     state.bidKid = playerId
     state.coverKid = ''
+    state.confirmTryout = ''
     paint()
     const args = { player_id: playerId }
     const call = kind === 'enter'
@@ -1157,14 +1196,18 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     if (kid.offer && team && !passed) {
       const closed = recruitReason(kid)
       if (kid.offer === 'tryout' && !offered) {
-        const button = bidButton('TRYOUT', () => onBid('tryout', kid.id))
+        const button = bidButton('TRYOUT', () => {
+          state.confirmTryout = kid.id
+          state.bidError = ''
+          paint()
+        })
         button.disabled = Boolean(closed)
         const pass = bidButton('PASS', () => onBid('pass', kid.id))
         pass.disabled = state.bidBusy
         actions.append(button, pass)
       } else if (kid.offer !== 'tryout') {
         const price = coachPrice(kid)
-        const caps = bid ? Math.max(price?.bottlecaps || 0, Number(bid.bottlecap_bid) || 0) : price?.bottlecaps
+        const caps = bid ? Math.max(firstBidCaps(), Number(bid.bottlecap_bid) || 0) : firstBidCaps()
         const due = bidPurse(price, caps)
         const leave = leaveLabel({ inBid: Boolean(joined) || leading, leading })
         if (!joined && !leading) {
@@ -1372,17 +1415,19 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
   }
 
   async function seasonRow() {
-    const withError = await supabase
-      .from('seasons')
-      .select(`${SEASON_COLUMNS}, start_error`)
-      .eq('id', seasonId)
-      .maybeSingle()
-    if (!withError.error) return withError
-    const message = withError.error.message || ''
-    if (/start_error/i.test(message)) {
-      return supabase.from('seasons').select(SEASON_COLUMNS).eq('id', seasonId).maybeSingle()
+    const embedded = `${SEASON_COLUMNS}, start_error, commissioner:profiles!seasons_commissioner_id_fkey(coach_name)`
+    const withEmbed = await supabase.from('seasons').select(embedded).eq('id', seasonId).maybeSingle()
+    if (!withEmbed.error) return withEmbed
+    const message = withEmbed.error.message || ''
+    if (/commissioner|profiles|start_error|dev_mode/i.test(message)) {
+      const plain = await supabase.from('seasons').select(`${SEASON_COLUMNS}, start_error`).eq('id', seasonId).maybeSingle()
+      if (!plain.error) return plain
+      if (/start_error|dev_mode/i.test(plain.error.message || '')) {
+        return supabase.from('seasons').select('id, name, commissioner_id, status, official_weekdays, practice_every_days, weeks, draft_rounds, roster_cap, start_error').eq('id', seasonId).maybeSingle()
+      }
+      return plain
     }
-    return withError
+    return withEmbed
   }
 
   async function maybeStartSeason() {

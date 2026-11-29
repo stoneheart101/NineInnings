@@ -1,4 +1,5 @@
 import { supabase } from '../supabase.js'
+import { contentSkeleton } from '../skeleton.js'
 import { fetchHeld } from '../held-purse.js'
 import { closePopup, mountPopup, popupKind } from '../popup.js'
 import { alreadyPacked, AVAILABLE_NOTE, itemCost, shelfBlurb } from '../shelf.js'
@@ -68,7 +69,10 @@ export function renderClubhouse(prompt, { teamId, setTeam, onDesk, onOpen }) {
     prompt.replaceChildren()
     const box = el('div', 'choices')
 
-    if (!state.loaded) return
+    if (!state.loaded) {
+      prompt.append(contentSkeleton())
+      return
+    }
     if (state.missing || !state.team) {
       setTeam?.(null)
       onDesk?.({ seasonId: '', teamId: '' })
@@ -312,7 +316,8 @@ export function renderClubhouse(prompt, { teamId, setTeam, onDesk, onOpen }) {
       supabase
         .from('players')
         .select('id, given_name, family_name, nickname')
-        .eq('team_id', teamId),
+        .eq('team_id', teamId)
+        .eq('season_id', team.data.season_id),
       supabase
         .from('lineups')
         .select('slot, player_id')

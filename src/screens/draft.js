@@ -1,4 +1,5 @@
 import { supabase } from '../supabase.js'
+import { contentSkeleton } from '../skeleton.js'
 import { fetchHeld } from '../held-purse.js'
 import { draftIsActive } from '../menu.js'
 import { statChip } from '../stat-color.js'
@@ -67,7 +68,10 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, heading = true 
     prompt.replaceChildren()
     const box = el('div', 'choices')
 
-    if (!state.loaded) return
+    if (!state.loaded) {
+      prompt.append(contentSkeleton())
+      return
+    }
     const mine = state.teams.find((team) => team.coach_id === state.userId)
     if (mine && state.season) {
       setTeam?.({

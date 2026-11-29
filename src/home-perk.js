@@ -112,7 +112,14 @@ export function perkChoices(kids) {
     if (!perk) continue
     const name = [kid.given_name, kid.family_name].filter(Boolean).join(' ') || 'KID'
     const names = held.get(perk.id) || []
-    names.push(name)
+    names.push({
+      id: kid.id || '',
+      name,
+      sex: kid.sex || '',
+      stats: kid.base_stats || null,
+      nickname: kid.nickname || '',
+      perk: kid.home_perk || '',
+    })
     held.set(perk.id, names)
   }
   return KID_PERKS.filter((perk) => held.has(perk.id)).map((perk) => ({

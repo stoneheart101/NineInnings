@@ -29,6 +29,7 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
     practice: '1',
     weeks: '8',
     rounds: '10',
+    devMode: false,
   }
 
   function show() {
@@ -77,12 +78,24 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
       el('p', '', 'OFFICIAL GAME DAYS'),
       days,
       numberField('practice', 'PRACTICE EVERY', state.practice, 1, 14),
+      devModeField(),
+      el('p', '', 'DEV MODE ALLOWS UNLIMITED PRACTICE GAMES.'),
       numberField('weeks', 'WEEKS', state.weeks, 1, 20),
       numberField('rounds', 'DRAFT ROUNDS', state.rounds, 9, 15),
     )
     if (state.error) node.append(el('p', 'alert', state.error))
     node.addEventListener('submit', onSubmit)
     return node
+  }
+
+  function devModeField() {
+    const input = document.createElement('input')
+    input.type = 'checkbox'
+    input.name = 'dev-mode'
+    input.checked = state.devMode
+    const wrap = el('label')
+    wrap.append(input, el('span', '', 'DEV MODE'))
+    return wrap
   }
 
   function numberField(name, label, value, min, max) {
@@ -109,11 +122,13 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
     const practice = whole(String(data.get('practice') || ''), 1, 14)
     const weeks = whole(String(data.get('weeks') || ''), 1, 20)
     const rounds = whole(String(data.get('rounds') || ''), 9, 15)
+    const devMode = data.get('dev-mode') === 'on'
     state.name = seasonName
     state.days = officialWeekdays
     state.practice = String(data.get('practice') || '')
     state.weeks = String(data.get('weeks') || '')
     state.rounds = String(data.get('rounds') || '')
+    state.devMode = devMode
     if (!clubNameOk(seasonName)) {
       state.error = CLUB_NAME_ERROR
       show()
@@ -144,6 +159,7 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
       practice_every_days: practice,
       weeks,
       draft_rounds: rounds,
+      dev_mode: devMode,
     })
     state.busy = false
     if (error) {

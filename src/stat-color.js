@@ -1,13 +1,13 @@
 const STOPS = [
-  [20, [214, 69, 69]],
-  [40, [224, 122, 34]],
-  [60, [224, 198, 58]],
-  [80, [62, 168, 90]],
+  [21, [214, 69, 69]],
+  [41, [224, 122, 34]],
+  [61, [224, 198, 58]],
+  [81, [62, 168, 90]],
 ]
 
 export function statColor(value) {
   const raw = Number(value)
-  const n = Number.isFinite(raw) ? Math.max(20, Math.min(80, raw)) : 20
+  const n = Number.isFinite(raw) ? Math.max(21, Math.min(81, raw)) : 21
   let index = 1
   while (index < STOPS.length - 1 && n > STOPS[index][0]) index += 1
   const [leftAt, left] = STOPS[index - 1]

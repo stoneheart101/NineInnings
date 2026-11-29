@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { rankStandings } from './standings.js'
+import { practiceStanding, rankStandings } from './standings.js'
 
 test('wins come first, then reputation', () => {
   const rows = rankStandings([
@@ -29,4 +29,21 @@ test('bottlecaps ride along and do not change the order', () => {
 test('a blank list and a row with no team stay empty', () => {
   assert.deepEqual(rankStandings(null), [])
   assert.deepEqual(rankStandings([{ name: 'GHOST', wins: 4 }]), [])
+})
+
+test('practice standings count only this club and leave official and dev games out', () => {
+  const row = practiceStanding([
+    { is_practice: true, dev: false, home_team_id: 'mine', away_team_id: 'rabble', result: { winner: 'home' } },
+    { is_practice: true, dev: false, home_team_id: 'rabble', away_team_id: 'mine', result: { winner: 'home' } },
+    { is_practice: true, dev: false, home_team_id: 'mine', away_team_id: 'rabble', result: { winner: 'tie' } },
+    { is_practice: true, dev: true, home_team_id: 'mine', away_team_id: 'rabble', result: { winner: 'home' } },
+    { is_practice: false, dev: false, home_team_id: 'mine', away_team_id: 'east', result: { winner: 'home' } },
+    { is_practice: true, dev: false, home_team_id: 'east', away_team_id: 'west', result: { winner: 'away' } },
+  ], 'mine')
+  assert.equal(row.name, 'MY PRACTICE GAMES')
+  assert.equal(row.wins, 1)
+  assert.equal(row.losses, 1)
+  assert.equal(row.practice, true)
+  assert.equal(practiceStanding(null, 'mine'), null)
+  assert.equal(practiceStanding([], ''), null)
 })

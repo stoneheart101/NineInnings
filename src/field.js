@@ -139,7 +139,12 @@ export function drawField(root, { onSignOut } = {}) {
     const body = el('div', 'coach-menu')
     const alert = el('p', 'alert', signOutAlert)
     alert.hidden = !signOutAlert
+    let ruled = false
     for (const block of coachMenuBlocks(details)) {
+      if (!ruled && block.kind !== 'seasons' && block.kind !== 'empty') {
+        ruled = true
+        body.append(el('div', 'coach-rule'))
+      }
       if (block.kind === 'empty') body.append(el('p', 'coach-empty', block.text))
       if (block.kind === 'seasons') {
         const list = el('div', 'coach-seasons')

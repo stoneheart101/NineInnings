@@ -41,6 +41,21 @@ test('the neighborhood link names the practice rate', () => {
   assert.equal(neighborhoodPlayLabel(1), 'PLAY A GAME VS THE NEIGHBORHOOD RABBLE (1 PER DAY)')
   assert.equal(neighborhoodPlayLabel(3), 'PLAY A GAME VS THE NEIGHBORHOOD RABBLE (1 PER 3 DAYS)')
   assert.equal(neighborhoodPlayLabel(null), 'PLAY A GAME VS THE NEIGHBORHOOD RABBLE')
+  assert.equal(neighborhoodPlayLabel(1, true), 'PLAY A GAME VS THE NEIGHBORHOOD RABBLE (UNLIMITED)')
+})
+
+test('dev mode skips the practice gap', () => {
+  const gate = practiceGate({
+    status: 'active',
+    everyDays: 2,
+    lastPractice: '2026-11-23T15:00:00.000Z',
+    now: NOW,
+    unlimited: true,
+  })
+  assert.equal(gate.open, true)
+  assert.equal(gate.note, '')
+  const forming = practiceGate({ status: 'forming', unlimited: true, now: NOW })
+  assert.equal(forming.open, false)
 })
 
 test('a practice after the gap is open', () => {

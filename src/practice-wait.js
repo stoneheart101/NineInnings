@@ -10,16 +10,18 @@ export function practiceRate(days) {
   return count === 1 ? '1 PER DAY' : `1 PER ${count} DAYS`
 }
 
-export function neighborhoodPlayLabel(days) {
-  const rate = practiceRate(days)
+export function neighborhoodPlayLabel(days, unlimited = false) {
   const name = 'PLAY A GAME VS THE NEIGHBORHOOD RABBLE'
+  if (unlimited) return `${name} (UNLIMITED)`
+  const rate = practiceRate(days)
   return rate ? `${name} (${rate})` : name
 }
 
-export function practiceGate({ status, everyDays, lastPractice, now }) {
+export function practiceGate({ status, everyDays, lastPractice, now, unlimited = false }) {
   if (status !== 'active') {
     return { note: 'PRACTICE STARTS WHEN THE SEASON DOES', open: false }
   }
+  if (unlimited) return { note: '', open: true }
   const days = Number(everyDays)
   if (!Number.isInteger(days) || days < 1) {
     return { note: 'PRACTICE STARTS WHEN THE SEASON DOES', open: false }

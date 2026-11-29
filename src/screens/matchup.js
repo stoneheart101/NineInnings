@@ -1,4 +1,5 @@
 import { supabase } from '../supabase.js'
+import { contentSkeleton } from '../skeleton.js'
 import { fetchHeld } from '../held-purse.js'
 import { clockLabel, deskForecast } from '../forecast.js'
 import { headed, lineupNodes, reviewNotes, scoreNodes, sidedTitle, usedNodes } from '../summary.js'
@@ -153,7 +154,10 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
         teamId: mine?.id || '',
       })
     }
-    if (!state.loaded) return
+    if (!state.loaded) {
+      prompt.append(contentSkeleton())
+      return
+    }
 
     const box = el('div', 'choices')
     if (state.missing || !game) {

@@ -39,7 +39,7 @@ test('the roster lists the help kids bring', () => {
     { home_perk: 'nope' },
   ])
   assert.deepEqual(choices.map((perk) => perk.id), ['moms_muffins', 'brothers_van'])
-  assert.deepEqual(choices[0].kids, ['MAYA CHEN', 'NIA DIAZ'])
+  assert.deepEqual(choices[0].kids.map((kid) => kid.name), ['MAYA CHEN', 'NIA DIAZ'])
   assert.equal(choices[0].label, "MOM'S MUFFINS")
   assert.deepEqual(perkChoices([]), [])
 })

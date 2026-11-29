@@ -1,4 +1,5 @@
 import { supabase } from '../supabase.js'
+import { contentSkeleton } from '../skeleton.js'
 import { fetchHeld } from '../held-purse.js'
 import { statChip } from '../stat-color.js'
 import { closePopup, mountPopup, popupKind } from '../popup.js'
@@ -104,7 +105,10 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onOpen }) {
     prompt.replaceChildren()
     const box = el('div', 'choices')
 
-    if (!state.loaded) return
+    if (!state.loaded) {
+      prompt.append(contentSkeleton())
+      return
+    }
     if (state.missing || !state.team) {
       setTeam?.(null)
       onDesk?.({ seasonId: '', teamId: '' })
@@ -159,7 +163,8 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onOpen }) {
       board.append(list)
     }
     prompt.append(board)
-    const pending = state.kids.find((kid) => kid.id === state.confirmKid)
+    const pending = state.kids.length > 9 ? state.kids.find((kid) => kid.id === state.confirmKid) : null
+    if (state.kids.length <= 9) state.confirmKid = ''
     if (pending) {
       mountPopup(prompt, {
         title: `RELEASE ${kidLabel(pending)}?`,
@@ -230,17 +235,20 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onOpen }) {
     title.append(el('span', nameClass(kid.home_perk), kidLabel(kid)))
     if (kid.tryout_status === 'playing') title.append(el('span', 'tryout-mark', 'TRYOUT'))
     head.append(title)
-    const release = el('button', '', 'RELEASE')
-    release.type = 'button'
-    release.disabled = state.busy || state.lineupBusy
-    release.addEventListener('click', () => {
-      if (state.busy || state.lineupBusy) return
-      state.confirmKid = kid.id
-      state.releaseError = ''
-      paint()
-    })
     const actions = el('div', 'card-actions')
-    actions.append(release, detailsButton(() => {
+    if (state.kids.length > 9) {
+      const release = el('button', '', 'RELEASE')
+      release.type = 'button'
+      release.disabled = state.busy || state.lineupBusy
+      release.addEventListener('click', () => {
+        if (state.busy || state.lineupBusy) return
+        state.confirmKid = kid.id
+        state.releaseError = ''
+        paint()
+      })
+      actions.append(release)
+    }
+    actions.append(detailsButton(() => {
       state.seenId = kid.id
       state.detailId = kid.id
       markSeenCard(prompt, card)
@@ -548,6 +556,7 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onOpen }) {
         .from('players')
         .select('id, team_id, given_name, family_name, nickname, sex, flavor, base_stats, tryout_status, offer, penalty_until_game_id, home_perk, created_at')
         .eq('team_id', teamId)
+        .eq('season_id', team.data.season_id)
         .order('family_name', { ascending: true })
         .order('given_name', { ascending: true })
         .order('id', { ascending: true }),

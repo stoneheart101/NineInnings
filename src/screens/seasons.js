@@ -1,4 +1,5 @@
 import { supabase } from '../supabase.js'
+import { contentSkeleton } from '../skeleton.js'
 import { closeSeason, renderSeason } from './season.js'
 import { draftIsActive } from '../menu.js'
 import { dashHomeLinks, seasonsForCoach } from '../coach-home.js'
@@ -87,6 +88,7 @@ export function renderSeasons(prompt, { seasonId, section, onOpen, onOpenSeason,
     if (box.childNodes.length) prompt.append(box)
     if (!seasonId) {
       closeSeason()
+      if (!state.loaded) prompt.append(contentSkeleton())
       return
     }
     if (keep) {
