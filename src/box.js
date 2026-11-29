@@ -113,7 +113,7 @@ function itemName(item) {
   return typeof item?.name === 'string' && item.name.trim() ? item.name.trim() : 'ITEM'
 }
 
-export function usedGroups(items, result) {
+export function usedGroups(items, result, leadIds) {
   if (!Array.isArray(items) || !items.length) return []
   const buckets = new Map()
   const order = []
@@ -127,7 +127,13 @@ export function usedGroups(items, result) {
   }
   const away = result?.away?.team_id
   const home = result?.home?.team_id
-  const rank = (id) => (id && id === away ? 0 : id && id === home ? 1 : 2)
+  const rank = (id) => {
+    if (Array.isArray(leadIds) && leadIds.length) {
+      const at = leadIds.indexOf(id)
+      return at < 0 ? leadIds.length + 1 : at
+    }
+    return id && id === away ? 0 : id && id === home ? 1 : 2
+  }
   const label = (id) => {
     if (id && id === away && typeof result?.away?.name === 'string' && result.away.name.trim()) return result.away.name.trim()
     if (id && id === home && typeof result?.home?.name === 'string' && result.home.name.trim()) return result.home.name.trim()

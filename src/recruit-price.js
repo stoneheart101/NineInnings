@@ -72,6 +72,14 @@ export function firstBidCaps() {
   return 1
 }
 
+export function chosenBid(value) {
+  const text = String(value ?? '').trim()
+  if (!/^\d+$/.test(text)) return null
+  const n = Number(text)
+  if (!Number.isInteger(n) || n < 1 || n > 1000000) return null
+  return n
+}
+
 export function bidLabel(due) {
   const caps = Number(due?.bottlecaps)
   if (!Number.isInteger(caps) || caps < 0) return ''

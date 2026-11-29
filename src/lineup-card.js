@@ -1,4 +1,4 @@
-// The lock card names the nine, then the batting order, then what is packed.
+// The lock card names the nine in batting order. Packed items stay off that card.
 // A saved card from before the batting order has no spots, so it reads in slot order.
 
 import { vsSides } from './played.js'
@@ -111,7 +111,7 @@ function linesCard(result, teamId) {
   return { slots }
 }
 
-export function historyBlocks(cards, result, myTeamId) {
+export function historyBlocks(cards, result, myTeamId, leadIds) {
   const away = result?.away
   const home = result?.home
   if (!away && !home) return []
@@ -129,8 +129,19 @@ export function historyBlocks(cards, result, myTeamId) {
     name: typeof row?.name === 'string' && row.name.trim() ? row.name.trim() : 'TEAM',
     card: cardFor(row?.team_id),
   })
+  const awaySide = side(away)
+  const homeSide = side(home)
+  const ordered = Array.isArray(leadIds)
+    ? [awaySide, homeSide].slice().sort((left, right) => {
+      const rank = (id) => {
+        const at = leadIds.indexOf(id)
+        return at < 0 ? leadIds.length + 1 : at
+      }
+      return rank(left.id) - rank(right.id)
+    })
+    : vsSides(awaySide, homeSide, myTeamId || '')
   const blocks = []
-  for (const item of vsSides(side(away), side(home), myTeamId || '')) {
+  for (const item of ordered) {
     if (!item.card) continue
     const copy = cardCopy(item.card)
     if (copy.error) {

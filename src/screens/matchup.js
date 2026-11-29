@@ -3,6 +3,8 @@ import { contentSkeleton } from '../skeleton.js'
 import { fetchHeld } from '../held-purse.js'
 import { clockLabel, deskForecast } from '../forecast.js'
 import { headed, lineupNodes, reviewNotes, scoreNodes, sidedTitle, usedNodes } from '../summary.js'
+import { closePopup, mountPopup, popupKind } from '../popup.js'
+import { narrativeTeamOrder, recapParts } from '../recap.js'
 import { bindChanges, gameIsFinal, matchupChanges } from '../live.js'
 import { filledNine, filledOrder } from '../nine.js'
 import { WHY, lockReason } from '../why.js'
@@ -81,9 +83,6 @@ function cardNodes(card, onKid) {
   if (copy.error) return [el('p', 'alert', copy.error)]
   const nodes = [el('p', 'section', LINEUP_HEAD)]
   for (const row of copy.rows) nodes.push(orderNode(row, onKid))
-  nodes.push(el('p', 'section', 'PACKED'))
-  if (!copy.items.length) nodes.push(el('p', '', 'NO ITEMS PACKED'))
-  else for (const name of copy.items) nodes.push(el('p', '', name))
   return nodes
 }
 
@@ -119,6 +118,7 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
     nextGameId: null,
     nextFailed: false,
     held: { bottlecaps: 0, reputation: 0 },
+    confirmLock: false,
   }
 
   function playing() {
@@ -204,11 +204,16 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
       : el('span', 'game-match', `${first.name} VS ${second.name}`)
     box.append(headed(summary ? 'matchup-card recap-card' : 'matchup-card', matchTitle, matchNodes))
 
+    const recapExtras = {
+      used: state.usedFailed ? [] : state.used,
+      perkIds: homePerkIdsForGame(perkArgs),
+    }
+    const lead = summary ? narrativeTeamOrder(recapParts(game, recapExtras), game.result?.away, game.result?.home) : null
     if (summary && !forfeitCall(game.result)) {
-      box.append(headed('box-score', '', scoreNodes(game.result, state.myTeam?.id || '', onKid)))
+      box.append(headed('box-score', '', scoreNodes(game.result, state.myTeam?.id || '', onKid, lead)))
       if (state.usedFailed) box.append(el('p', 'alert', 'THE ITEMS DID NOT LOAD'))
       else {
-        const used = usedNodes(state.used, game.result)
+        const used = usedNodes(state.used, game.result, lead)
         if (used.length) box.append(headed('used-items', 'USED', used))
       }
     }
@@ -234,13 +239,16 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
         mineNodes.push(el('p', state.nextFailed ? 'alert' : '', state.nextFailed ? 'THE NEXT GAME DID NOT LOAD' : 'LOCK THE NEXT GAME FIRST'))
       } else {
         mineNodes.push(...cardNodes(state.live, onKid))
-        mineNodes.push(el('p', '', 'LOCK COPIES THIS CARD FOR THE GAME'))
         const full = filledNine(state.live?.slots)
         const order = filledOrder(state.live?.slots)
         lock = el('button', '', 'LOCK')
         lock.type = 'button'
         lock.disabled = state.busy || !full || !order
-        lock.addEventListener('click', onLock)
+        lock.addEventListener('click', () => {
+          if (state.busy || !full || !order) return
+          state.confirmLock = true
+          paint()
+        })
         const reason = lockReason({ busy: state.busy, full, order })
         if (reason) mineNodes.push(el('p', 'why', reason))
       }
@@ -262,13 +270,49 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
     if (state.cardError && !state.card && !mineLocked()) box.append(el('p', 'alert', state.cardError))
     if (state.error) box.append(el('p', 'alert', state.error))
     if (summary) {
-      const blocks = historyBlocks(state.lineupsFailed ? null : state.lineups, game.result, state.myTeam?.id || '')
+      const blocks = historyBlocks(state.lineupsFailed ? null : state.lineups, game.result, state.myTeam?.id || '', lead)
       const played = lineupNodes(blocks, state.myTeam?.id || '', game.away_team_id, game.home_team_id, onKid)
       const hasKids = Array.isArray(game.result?.lines) && game.result.lines.some((row) => row?.name)
       if (state.lineupsFailed && hasKids && !played.length) box.append(el('p', 'alert', 'THE LINEUPS DID NOT LOAD'))
       if (played.length) box.append(headed('played-lineups', '', played))
     }
     prompt.append(box)
+    if (state.confirmLock && popupKind() !== 'lock') lockPopup()
+  }
+
+  function lockPopup() {
+    const body = el('div')
+    body.append(
+      el('p', '', 'THIS LOCKS THE POSITIONS AND THE BATTING ORDER.'),
+      el('p', '', 'KIDS ON THIS CARD CANNOT BE RELEASED OR TRADED UNTIL THE GAME IS PLAYED.'),
+      el('p', '', 'CLUBHOUSE ITEMS PACKED FOR THE NEXT GAME COUNT IN THIS GAME ONLY IF THIS IS THE NEXT GAME TO BE PLAYED. PLAN FOR THAT.'),
+    )
+    mountPopup(prompt, {
+      title: 'LOCK THIS CARD',
+      kind: 'lock',
+      content: body,
+      actions: [
+        {
+          label: 'LOCK',
+          onClick() {
+            state.confirmLock = false
+            closePopup()
+            onLock()
+          },
+        },
+        {
+          label: 'BACK',
+          onClick() {
+            closePopup()
+          },
+        },
+      ],
+      onClose() {
+        if (!state.confirmLock) return
+        state.confirmLock = false
+        paint()
+      },
+    })
   }
 
   function onKid(playerId, name) {

@@ -621,6 +621,10 @@ input.num {
   margin-top: 0.375em;
 }
 
+.played-lineups {
+  margin-top: 1.5em;
+}
+
 .card.recap-card {
   background: #000;
 }
@@ -934,6 +938,26 @@ button.edge {
   text-align: right;
 }
 
+.card-actions > button + button::before,
+.card-actions > a + a::before,
+.card-actions > button + a::before,
+.card-actions > a + button::before {
+  content: "|";
+  margin-right: 0.55em;
+}
+
+.bid-amount {
+  width: 5.5ch;
+  max-width: 6rem;
+  font: inherit;
+  font-size: max(16px, 0.72em);
+  color: var(--ink);
+  background: #000;
+  border: 2px solid #d0d0d0;
+  padding: 0 4px;
+  text-align: right;
+}
+
 .card-foot {
   justify-self: start;
 }
@@ -1030,6 +1054,11 @@ button.kid-name {
     display: inline-block;
     min-height: 44px;
     padding: 8px 4px;
+  }
+
+  .bid-amount {
+    min-height: 44px;
+    min-width: 44px;
   }
 }
 

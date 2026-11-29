@@ -6,7 +6,7 @@ import { statChip } from '../stat-color.js'
 import { clockLine, draftedKids, draftedLine, picksToggle, poolPick } from '../draft-board.js'
 import { nameClass, perkHelp, perkLine } from '../home-perk.js'
 import { closePopup, popupKind } from '../popup.js'
-import { KID_STATS, detailsButton, markSeenCard, showKidPopup } from '../kid-details.js'
+import { KID_STATS, kidNameButton, markSeenCard, showKidPopup } from '../kid-details.js'
 import { sortedByStat, statSortRow } from '../stat-sort.js'
 
 function el(tag, className, text) {
@@ -262,19 +262,19 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, heading = true 
     const head = el('div', 'card-head')
     const title = el('span', 'kid-title')
     const nick = kid.nickname ? ` "${kid.nickname}"` : ''
-    title.append(el('span', nameClass(kid.home_perk), `${kidName(kid)}${nick}`))
+    title.append(kidNameButton(`${kidName(kid)}${nick}`, nameClass(kid.home_perk), () => {
+      state.seenId = kid.id
+      state.detailId = kid.id
+      markSeenCard(prompt, card)
+      presentKid()
+    }))
     head.append(title)
     const actions = el('div', 'card-actions')
     const choose = el('button', '', 'PICK')
     choose.type = 'button'
     choose.disabled = !pick.enabled
     if (pick.enabled) choose.addEventListener('click', () => onPick(kid.id))
-    actions.append(choose, detailsButton(() => {
-      state.seenId = kid.id
-      state.detailId = kid.id
-      markSeenCard(prompt, card)
-      presentKid()
-    }))
+    actions.append(choose)
     head.append(actions)
     card.append(head)
     if (kid.flavor) card.append(el('span', '', kid.flavor))

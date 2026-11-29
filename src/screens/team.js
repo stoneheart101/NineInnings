@@ -7,7 +7,7 @@ import { WHY } from '../why.js'
 import { hideToast, showToast } from '../toast.js'
 import { teamTabRow } from '../team-tabs.js'
 import { nameClass, perkHelp, perkLine } from '../home-perk.js'
-import { KID_STATS, detailsButton, markSeenCard, showKidPopup } from '../kid-details.js'
+import { KID_STATS, kidNameButton, markSeenCard, showKidPopup } from '../kid-details.js'
 import { sortedByStat, statSortRow } from '../stat-sort.js'
 
 const SLOTS = [
@@ -232,11 +232,16 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onOpen }) {
     if (state.seenId === kid.id) card.classList.add('seen')
     const head = el('div', 'card-head')
     const title = el('span', 'kid-title')
-    title.append(el('span', nameClass(kid.home_perk), kidLabel(kid)))
+    title.append(kidNameButton(kidLabel(kid), nameClass(kid.home_perk), () => {
+      state.seenId = kid.id
+      state.detailId = kid.id
+      markSeenCard(prompt, card)
+      presentKid()
+    }))
     if (kid.tryout_status === 'playing') title.append(el('span', 'tryout-mark', 'TRYOUT'))
     head.append(title)
-    const actions = el('div', 'card-actions')
     if (state.kids.length > 9) {
+      const actions = el('div', 'card-actions')
       const release = el('button', '', 'RELEASE')
       release.type = 'button'
       release.disabled = state.busy || state.lineupBusy
@@ -247,14 +252,8 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onOpen }) {
         paint()
       })
       actions.append(release)
+      head.append(actions)
     }
-    actions.append(detailsButton(() => {
-      state.seenId = kid.id
-      state.detailId = kid.id
-      markSeenCard(prompt, card)
-      presentKid()
-    }))
-    head.append(actions)
     card.append(head)
     if (kid.flavor) card.append(el('span', '', kid.flavor))
     const brought = perkLine(kid.home_perk)

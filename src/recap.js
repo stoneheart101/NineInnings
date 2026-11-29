@@ -319,6 +319,40 @@ export function recapClose(game) {
   return forfeitCall(game?.result) || callLine(game?.result)
 }
 
+function teamAt(line, name) {
+  const upper = String(line || '').toUpperCase()
+  const token = String(name || '').trim().toUpperCase()
+  if (token.length < 2) return -1
+  let at = upper.indexOf(token)
+  while (at >= 0) {
+    const before = at === 0 || !/[A-Z0-9']/.test(upper[at - 1])
+    const after = at + token.length >= upper.length || !/[A-Z0-9']/.test(upper[at + token.length])
+    if (before && after) return at
+    at = upper.indexOf(token, at + 1)
+  }
+  return -1
+}
+
+// The first recap line that names a club sets the order. The other club follows.
+export function narrativeTeamOrder(parts, away, home) {
+  const sides = [away, home].map((side) => ({
+    id: side?.team_id || side?.id || '',
+    name: clean(side?.name),
+  })).filter((side) => side.id && side.name)
+  const found = []
+  for (const part of parts || []) {
+    const hits = sides
+      .map((side) => ({ id: side.id, at: teamAt(part, side.name) }))
+      .filter((side) => side.at >= 0 && !found.includes(side.id))
+      .sort((left, right) => left.at - right.at)
+    if (!hits.length) continue
+    for (const hit of hits) found.push(hit.id)
+    break
+  }
+  for (const side of sides) if (!found.includes(side.id)) found.push(side.id)
+  return found
+}
+
 function sideMarks(result, teamId, tone) {
   const marks = []
   const side = result?.away?.team_id === teamId ? result.away : result?.home?.team_id === teamId ? result.home : null

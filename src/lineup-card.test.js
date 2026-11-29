@@ -140,6 +140,27 @@ test('a finished game lists positions and the batting order, with this coach fir
   assert.equal(blocks[1].order[1].line, '2 — MOUND — ACE ONE')
 })
 
+test('the batting card follows the recap order when that order is passed', () => {
+  const away = 'away-team'
+  const home = 'home-team'
+  const slots = (id, given) => [{
+    slot: 1,
+    batting_order: 1,
+    player_id: id,
+    given_name: given,
+    family_name: 'LEE',
+    sex: 'M',
+  }]
+  const blocks = historyBlocks([
+    { team_id: away, slots: slots('a1', 'ACE') },
+    { team_id: home, slots: slots('h1', 'JO') },
+  ], {
+    away: { team_id: away, name: 'GOONIES' },
+    home: { team_id: home, name: 'RIVER RATS' },
+  }, home, [away, home])
+  assert.deepEqual(blocks.map((block) => block.name), ['GOONIES', 'RIVER RATS'])
+})
+
 test('without a locked card the lineup stays off', () => {
   const blocks = historyBlocks([], {
     away: { team_id: 'away', name: 'GOONIES' },

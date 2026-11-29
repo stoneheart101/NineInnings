@@ -3,6 +3,7 @@ import { contentSkeleton } from '../skeleton.js'
 import { fetchHeld } from '../held-purse.js'
 import { clockLabel } from '../forecast.js'
 import { headed, lineupNodes, reviewNotes, scoreNodes, sidedTitle, usedNodes } from '../summary.js'
+import { narrativeTeamOrder, recapParts } from '../recap.js'
 import { openListedKid } from '../kid-open.js'
 import { historyBlocks } from '../lineup-card.js'
 import { homePerkForGame, homePerkIdsForGame } from '../home-perk.js'
@@ -112,18 +113,23 @@ export function renderReport(prompt, { gameId, setTeam, onDesk }) {
       : el('span', 'game-match', `${first.name} VS ${second.name}`)
     box.append(headed(finished ? 'matchup-card recap-card' : 'matchup-card', matchTitle, matchNodes))
 
+    const recapExtras = {
+      used: state.usedFailed ? [] : state.used,
+      perkIds: homePerkIdsForGame(perkArgs),
+    }
+    const lead = finished ? narrativeTeamOrder(recapParts(game, recapExtras), game.result?.away, game.result?.home) : null
     if (!finished) {
       box.append(el('p', '', 'THIS GAME HAS NOT BEEN PLAYED'))
     } else if (!forfeitCall(game.result)) {
-      box.append(headed('box-score', '', scoreNodes(game.result, state.myTeam?.id || '', onKid)))
+      box.append(headed('box-score', '', scoreNodes(game.result, state.myTeam?.id || '', onKid, lead)))
       if (state.usedFailed) box.append(el('p', 'alert', 'THE ITEMS DID NOT LOAD'))
       else {
-        const used = usedNodes(state.used, game.result)
+        const used = usedNodes(state.used, game.result, lead)
         if (used.length) box.append(headed('used-items', 'USED', used))
       }
     }
     if (finished) {
-      const blocks = historyBlocks(state.lineupsFailed ? null : state.lineups, game.result, state.myTeam?.id || '')
+      const blocks = historyBlocks(state.lineupsFailed ? null : state.lineups, game.result, state.myTeam?.id || '', lead)
       const played = lineupNodes(blocks, state.myTeam?.id || '', game.away_team_id, game.home_team_id, onKid)
       const hasKids = Array.isArray(game.result?.lines) && game.result.lines.some((row) => row?.name)
       if (state.lineupsFailed && hasKids && !played.length) box.append(el('p', 'alert', 'THE LINEUPS DID NOT LOAD'))

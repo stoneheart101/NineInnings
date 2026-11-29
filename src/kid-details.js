@@ -199,11 +199,11 @@ export function markSeenCard(root, card) {
   card.classList.add('seen')
 }
 
-export function detailsButton(onOpen) {
+export function kidNameButton(name, className, onOpen) {
   const button = document.createElement('button')
   button.type = 'button'
-  button.className = 'details-link'
-  button.textContent = 'DETAILS'
+  button.className = className ? `kid-name ${className}` : 'kid-name'
+  button.textContent = name
   button.addEventListener('click', (event) => {
     event.stopPropagation()
     onOpen()

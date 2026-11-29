@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { recapClose, recapMarks, recapParts, recapPieces } from './recap.js'
+import { narrativeTeamOrder, recapClose, recapMarks, recapParts, recapPieces } from './recap.js'
 
 const away = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 const home = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
@@ -199,6 +199,31 @@ test('this coach is blue and the other side is orange', () => {
   assert.equal(marks.find((mark) => mark.name === 'GOONIES')?.tone, 'foe')
   assert.equal(marks.find((mark) => mark.name === 'PAT SMITH')?.tone, 'foe')
   assert.deepEqual(recapMarks(called, 'cccccccc-cccc-cccc-cccc-cccccccccccc'), [])
+})
+
+test('the first recap line that names a club sets the team order', () => {
+  const parts = recapParts(called, {
+    used: [{ team_id: home, name: 'Ice Pops' }],
+    perkIds: ['short_fence'],
+  })
+  assert.equal(parts[0].includes('RIVER RATS'), false)
+  assert.equal(parts[0].includes('GOONIES'), false)
+  assert.deepEqual(narrativeTeamOrder(parts, called.result.away, called.result.home), [home, away])
+
+  const quiet = {
+    result: {
+      winner: 'away',
+      away: { team_id: away, name: 'Goonies', runs: 1, hits: 1, errors: 0 },
+      home: { team_id: home, name: 'River Rats', runs: 0, hits: 0, errors: 0 },
+      innings: [{ inning: 1, away: 1, home: 0 }],
+      lines: [],
+      events: [],
+    },
+  }
+  const heard = recapParts(quiet)
+  assert.match(heard[0], /GOONIES/)
+  assert.deepEqual(narrativeTeamOrder(heard, quiet.result.away, quiet.result.home), [away, home])
+  assert.deepEqual(narrativeTeamOrder(['NO CLUBS HERE'], quiet.result.away, quiet.result.home), [away, home])
 })
 
 test('a game with no line has no recap', () => {

@@ -167,13 +167,23 @@ export function lineupNodes(blocks, myTeamId, awayId, homeId, onKid) {
   return nodes
 }
 
-export function scoreNodes(result, myTeamId = '', onKid) {
+function leadSort(rows, leadIds, idOf) {
+  if (!Array.isArray(leadIds) || !leadIds.length) return rows
+  const rank = (row) => {
+    const at = leadIds.indexOf(idOf(row))
+    return at < 0 ? leadIds.length + 1 : at
+  }
+  return rows.slice().sort((left, right) => rank(left) - rank(right))
+}
+
+export function scoreNodes(result, myTeamId = '', onKid, leadIds) {
   const box = boxScore(result)
   if (!box) return [el('p', 'alert', 'THE LINE DID NOT LOAD')]
   const awayId = result?.away?.team_id || ''
   const homeId = result?.home?.team_id || ''
-  const nodes = [lineGrid(box, myTeamId, awayId, homeId)]
-  for (const group of box.groups) {
+  const lined = { ...box, sides: leadSort(box.sides, leadIds, (side) => side.team_id) }
+  const nodes = [lineGrid(lined, myTeamId, awayId, homeId)]
+  for (const group of leadSort(box.groups, leadIds, (group) => group.team_id)) {
     const tone = scoreTone(group.team_id, myTeamId, awayId, homeId)
     nodes.push(el('p', tone ? `section ${tone}` : 'section', group.name))
     nodes.push(statGrid(group.rows, myTeamId, awayId, homeId, onKid))
@@ -203,8 +213,8 @@ function exportRow(result) {
   return row
 }
 
-export function usedNodes(items, result) {
-  const groups = usedGroups(items, result)
+export function usedNodes(items, result, leadIds) {
+  const groups = usedGroups(items, result, leadIds)
   const nodes = []
   for (const group of groups) {
     nodes.push(el('p', 'section', group.name))
