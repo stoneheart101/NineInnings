@@ -16,7 +16,6 @@ import { draftComplete as draftIsComplete, setupRows, shouldAutoStart } from '..
 import { canEnterSeason, dashboardShows, seasonSubtabs, showRecruitingTab } from '../season-view.js'
 import { bindChanges, seasonPendingChanges, seasonReadyChanges } from '../live.js'
 import { openChores } from '../chores.js'
-import { commissionerActions } from '../commissioner.js'
 import { filledNine, filledOrder } from '../nine.js'
 import { WHY, deleteReason, scrimmageReason } from '../why.js'
 import { bidLabel, raiseLabel, recruitPrice } from '../recruit-price.js'
@@ -215,11 +214,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     if (visible === 'dashboard') {
       closeDraft()
       const shown = dashboardShows({ status: season.status, hasTeam: Boolean(myTeam), commissioner })
-      if (shown.setup) {
-        const commission = commissionerBlock()
-        if (commission) box.append(commission)
-        box.append(setupBlock())
-      }
+      if (shown.setup) box.append(setupBlock())
       else if (!shown.outside) {
         const chores = choreBlock()
         if (chores) box.append(chores)
@@ -294,51 +289,6 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     return card
   }
 
-  function commissionerBlock() {
-    const season = state.season
-    if (!season || season.commissioner_id !== state.userId) return null
-    const rows = commissionerActions({
-      commissioner: true,
-      status: season.status,
-      teamCount: state.teams.length,
-      draftReady: !state.draftFailed && draftComplete(season, state.draft),
-      startError: season.start_error || state.playError || '',
-    })
-    if (!rows.length) return null
-    const wrap = el('div', 'played-list commissioner')
-    wrap.append(el('p', 'section', 'COMMISSIONER'))
-    for (const row of rows) {
-      const card = el('div', 'card')
-      const head = el('div', 'card-head')
-      head.append(el('span', 'card-title', row.title))
-      if (row.action) {
-        const actions = el('div', 'card-actions')
-        actions.append(seasonAction(row.action, () => onCommission(row.id)))
-        head.append(actions)
-      }
-      card.append(head)
-      if (row.note) card.append(el('p', '', row.note))
-      if (row.id === 'start' && state.draftError) card.append(el('p', 'alert', state.draftError))
-      if (row.id === 'play' && state.playError && state.playError !== row.note) {
-        card.append(el('p', 'alert', state.playError))
-      }
-      if (state.busy && row.action) card.append(el('p', 'why', WHY.inProgress))
-      wrap.append(card)
-    }
-    return wrap
-  }
-
-  function onCommission(id) {
-    if (id === 'start') onStart()
-    else if (id === 'play') onPlay()
-    else if (id === 'delete') {
-      state.confirmDelete = true
-      state.deleteTyped = ''
-      state.deleteError = ''
-      paint()
-    }
-  }
-
   function seasonAction(label, onClick) {
     const button = el('button', '', label)
     button.type = 'button'
@@ -360,36 +310,86 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       teams: state.teams,
       startError: season.start_error || state.playError || '',
     })
-    const wrap = el('div', 'setup-list')
+    const wrap = el('div', 'played-list')
     wrap.append(el('p', 'section', 'SET UP'))
-    for (const row of rows) {
-      const card = el('div', 'card')
-      const head = el('div', 'card-head')
-      head.append(el('span', 'card-title', row.title), el('span', 'season-role', row.mark))
-      const actions = el('div', 'card-actions')
-      if (row.action === 'pick') {
-        const open = el('button', '', 'OPEN THE DRAFT')
-        open.type = 'button'
-        open.addEventListener('click', () => {
-          state.section = 'draft'
-          paint()
-        })
-        actions.append(open)
-      }
-      if (actions.childNodes.length) head.append(actions)
-      card.append(head)
-      if (row.note) card.append(el('p', '', row.note))
-      if (row.action === 'name') card.append(form())
-      wrap.append(card)
-    }
+    for (const row of rows) wrap.append(setupCard(row))
     return wrap
+  }
+
+  function setupCard(row) {
+    const naming = row.action === 'name'
+    const card = naming ? document.createElement('form') : el('div')
+    card.className = row.waiting ? 'card waiting' : 'card'
+    if (naming) {
+      card.classList.add('name-team')
+      card.addEventListener('submit', onSubmit)
+    }
+    const head = el('div', 'card-head')
+    head.append(el('span', 'card-title', row.title))
+    const actions = el('div', 'card-actions')
+    if (naming) {
+      const save = el('button', '', 'NAME THE TEAM')
+      save.type = 'submit'
+      save.disabled = state.busy
+      actions.append(save)
+    } else if (row.action === 'start') {
+      actions.append(seasonAction('START THE DRAFT', onStart))
+    } else if (row.action === 'play') {
+      actions.append(seasonAction('PLAY BALL', onPlay))
+    } else if (row.action === 'pick') {
+      const open = el('button', '', 'OPEN THE DRAFT')
+      open.type = 'button'
+      open.addEventListener('click', () => {
+        state.section = 'draft'
+        paint()
+      })
+      actions.append(open)
+    }
+    if (actions.childNodes.length) head.append(actions)
+    card.append(head)
+    if (row.who) card.append(el('p', '', row.who))
+    if (row.note) card.append(el('p', '', row.note))
+    if (naming) {
+      const name = document.createElement('input')
+      name.name = 'team-name'
+      name.required = true
+      name.maxLength = CLUB_NAME_LIMIT
+      name.autocomplete = 'off'
+      name.spellcheck = false
+      name.value = state.name
+      const nameLabel = el('label')
+      nameLabel.append(el('span', '', 'NAME'), name)
+      card.append(nameLabel)
+    }
+    if (row.mark) card.append(el('p', 'card-wait', row.mark))
+    if (row.id === 'draft' && state.draftError) card.append(el('p', 'alert', state.draftError))
+    if (row.id === 'play' && state.playError && state.playError !== row.note) {
+      card.append(el('p', 'alert', state.playError))
+    }
+    if (naming && state.busy) card.append(el('p', 'why', WHY.nameSaving))
+    else if (state.busy && row.action) card.append(el('p', 'why', WHY.inProgress))
+    return card
   }
 
   function detailsBlock() {
     const wrap = el('div', 'details')
-    const commission = commissionerBlock()
-    if (commission) wrap.append(commission)
     wrap.append(seasonBlock())
+    const remove = deleteSeasonLink()
+    if (remove) wrap.append(remove)
+    return wrap
+  }
+
+  function deleteSeasonLink() {
+    const season = state.season
+    if (!season || season.commissioner_id !== state.userId) return null
+    const wrap = el('div', 'play-link')
+    wrap.append(playLink('DELETE SEASON', () => {
+      state.confirmDelete = true
+      state.deleteTyped = ''
+      state.deleteError = ''
+      paint()
+    }, state.busy))
+    if (state.busy) wrap.append(el('p', 'why', WHY.inProgress))
     return wrap
   }
 
@@ -923,27 +923,6 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     return filterBar(buttons)
   }
 
-  function form() {
-    const node = document.createElement('form')
-    node.className = 'name-team'
-    const name = document.createElement('input')
-    name.name = 'team-name'
-    name.required = true
-    name.maxLength = CLUB_NAME_LIMIT
-    name.autocomplete = 'off'
-    name.spellcheck = false
-    name.value = state.name
-    const nameLabel = el('label')
-    nameLabel.append(el('span', '', 'NAME'), name)
-    const save = el('button', '', 'NAME THE TEAM')
-    save.type = 'submit'
-    save.disabled = state.busy
-    node.append(nameLabel, save)
-    if (state.busy) node.append(el('p', 'why', WHY.nameSaving))
-    node.addEventListener('submit', onSubmit)
-    return node
-  }
-
   function reputations() {
     return state.teams.map((team) => Number(team.reputation) || 0)
   }
@@ -1333,7 +1312,6 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     state.busy = false
     if (error) {
       state.playError = (error.message || 'PLAY BALL DID NOT START.').toUpperCase()
-      state.section = 'details'
       paint()
       return
     }

@@ -67,3 +67,34 @@ test('an empty season list keeps open and sign out under the empty line', () => 
   assert.equal(blocks[0].text, 'NO SEASONS YET')
   assert.equal(JSON.stringify(blocks).includes('RULES'), false)
 })
+
+test('join a season shows when one forming season is still open', () => {
+  const blocks = coachMenuBlocks({
+    seasons: [{ id: 'mine', name: 'WINTER', status: 'active' }],
+    seasonId: 'mine',
+    joins: [{ id: 'fall', name: 'FALL', status: 'forming' }],
+  })
+  assert.deepEqual(blocks.map((block) => block.kind), ['seasons', 'open', 'join', 'sign-out'])
+  assert.equal(blocks[2].season.id, 'fall')
+})
+
+test('several forming seasons stay one join action', () => {
+  const blocks = coachMenuBlocks({
+    seasons: [],
+    joins: [
+      { id: 'fall', name: 'FALL' },
+      { id: 'spring', name: 'SPRING' },
+    ],
+  })
+  assert.deepEqual(blocks.map((block) => block.kind), ['empty', 'open', 'join', 'sign-out'])
+  assert.equal(blocks[2].season, null)
+})
+
+test('a coach who is already in every forming season does not see join', () => {
+  const blocks = coachMenuBlocks({
+    seasons: [{ id: 'fall', name: 'FALL', status: 'forming' }],
+    seasonId: 'fall',
+    joins: [],
+  })
+  assert.deepEqual(blocks.map((block) => block.kind), ['seasons', 'open', 'sign-out'])
+})

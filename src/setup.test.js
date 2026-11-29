@@ -17,14 +17,24 @@ test('a forming coach names a team before anything else', () => {
     teamCount: 1,
     teams: [EAST],
   })
-  assert.deepEqual(rows.map((row) => row.title), ['NAME YOUR TEAM', 'START THE DRAFT', 'MAKE YOUR PICK', 'PLAY BALL'])
+  assert.deepEqual(rows.map((row) => row.title), ['NAME YOUR TEAM', 'TWO TEAMS', 'START THE DRAFT', 'MAKE YOUR PICK', 'PLAY BALL'])
   assert.equal(rows.filter((row) => row.mark === 'NEXT').length, 1)
   assert.equal(rows[0].mark, 'NEXT')
   assert.equal(rows[0].action, 'name')
-  assert.equal(rows[1].note, 'WAITING ON THE COMMISSIONER')
-  assert.equal(rows[1].action, '')
-  assert.equal(rows[2].note, 'WAITING ON THE DRAFT')
+  assert.equal(rows[0].who, 'YOU')
+  assert.equal(rows[0].waiting, false)
+  assert.equal(rows[1].who, 'COACHES')
+  assert.equal(rows[1].note, 'NEED AT LEAST TWO TEAMS')
+  assert.equal(rows[1].waiting, true)
+  assert.equal(rows[2].who, 'THE COMMISSIONER')
+  assert.equal(rows[2].note, '')
+  assert.equal(rows[2].action, '')
+  assert.equal(rows[2].waiting, true)
   assert.equal(rows[3].note, 'WAITING ON THE DRAFT')
+  assert.equal(rows[3].waiting, true)
+  assert.equal(rows[4].who, 'THE COMMISSIONER')
+  assert.equal(rows[4].note, 'WAITING ON THE DRAFT')
+  assert.equal(rows[4].waiting, true)
 })
 
 test('a commissioner can start the draft before naming a team', () => {
@@ -38,11 +48,16 @@ test('a commissioner can start the draft before naming a team', () => {
   assert.equal(rows[0].title, 'NAME YOUR TEAM')
   assert.equal(rows[0].mark, 'NEXT')
   assert.equal(rows[0].action, 'name')
+  assert.equal(rows[0].who, 'YOU')
   assert.equal(rows[1].title, 'TWO TEAMS')
   assert.equal(rows[1].mark, 'DONE')
+  assert.equal(rows[1].who, '')
+  assert.equal(rows[1].waiting, false)
   assert.equal(rows[2].title, 'START THE DRAFT')
   assert.equal(rows[2].mark, 'LATER')
   assert.equal(rows[2].action, 'start')
+  assert.equal(rows[2].who, 'THE COMMISSIONER')
+  assert.equal(rows[2].waiting, false)
 })
 
 test('one team leaves the draft waiting on a second club', () => {
@@ -56,10 +71,14 @@ test('one team leaves the draft waiting on a second club', () => {
   })
   assert.equal(rows[0].mark, 'DONE')
   assert.equal(rows[1].mark, 'NEXT')
+  assert.equal(rows[1].who, 'COACHES')
   assert.equal(rows[1].note, 'NEED AT LEAST TWO TEAMS')
   assert.equal(rows[1].action, '')
+  assert.equal(rows[1].waiting, true)
   assert.equal(rows[2].action, '')
-  assert.equal(rows[2].note, 'NEED AT LEAST TWO TEAMS')
+  assert.equal(rows[2].who, 'THE COMMISSIONER')
+  assert.equal(rows[2].note, '')
+  assert.equal(rows[2].waiting, true)
 })
 
 test('two teams make starting the draft the next step', () => {
@@ -73,6 +92,8 @@ test('two teams make starting the draft the next step', () => {
   })
   assert.deepEqual(marks(rows).slice(0, 3), ['NAME YOUR TEAM:DONE', 'TWO TEAMS:DONE', 'START THE DRAFT:NEXT'])
   assert.equal(rows[2].action, 'start')
+  assert.equal(rows[2].who, 'THE COMMISSIONER')
+  assert.equal(rows[2].waiting, false)
 })
 
 test('a coach who is not on the clock waits and names that club', () => {
@@ -87,8 +108,10 @@ test('a coach who is not on the clock waits and names that club', () => {
   })
   const pick = rows.find((row) => row.id === 'pick')
   assert.equal(pick.mark, 'NEXT')
-  assert.equal(pick.note, 'WAITING ON EAST SIDE')
+  assert.equal(pick.who, 'EAST SIDE')
+  assert.equal(pick.note, '')
   assert.equal(pick.action, '')
+  assert.equal(pick.waiting, true)
   assert.equal(rows.find((row) => row.id === 'play').note, 'WAITING ON THE DRAFT')
 })
 
@@ -104,7 +127,9 @@ test('the coach on the clock gets the pick', () => {
   const pick = rows.find((row) => row.id === 'pick')
   assert.equal(pick.mark, 'NEXT')
   assert.equal(pick.action, 'pick')
+  assert.equal(pick.who, 'YOU')
   assert.equal(pick.note, '')
+  assert.equal(pick.waiting, false)
 })
 
 test('a coach whose picks are done waits on the rest of the draft', () => {
@@ -137,7 +162,9 @@ test('a finished draft starts on its own until that fails', () => {
   const play = quiet.find((row) => row.id === 'play')
   assert.equal(play.mark, 'NEXT')
   assert.equal(play.note, 'STARTING THE SEASON')
+  assert.equal(play.who, 'THE COMMISSIONER')
   assert.equal(play.action, '')
+  assert.equal(play.waiting, false)
 
   const waiting = setupRows({
     status: 'drafting',
@@ -148,7 +175,11 @@ test('a finished draft starts on its own until that fails', () => {
     teams: [WEST, EAST],
     draft: { pick_index: 2, order: ['west', 'east'] },
   })
-  assert.equal(waiting.find((row) => row.id === 'play').note, 'WAITING ON THE COMMISSIONER')
+  const held = waiting.find((row) => row.id === 'play')
+  assert.equal(held.who, 'THE COMMISSIONER')
+  assert.equal(held.note, '')
+  assert.equal(held.action, '')
+  assert.equal(held.waiting, true)
 
   const failed = setupRows({
     status: 'drafting',
@@ -162,7 +193,9 @@ test('a finished draft starts on its own until that fails', () => {
   })
   const retry = failed.find((row) => row.id === 'play')
   assert.equal(retry.note, 'NEED AT LEAST TWO TEAMS')
+  assert.equal(retry.who, 'THE COMMISSIONER')
   assert.equal(retry.action, 'play')
+  assert.equal(retry.waiting, false)
   assert.equal(draftComplete({ pick_index: 2, order: ['west', 'east'] }), true)
   assert.equal(draftComplete({ pick_index: 1, order: ['west', 'east'] }), false)
 })
@@ -179,6 +212,7 @@ test('an active season has every setup row done', () => {
   })
   assert.equal(rows.some((row) => row.mark === 'NEXT'), false)
   assert.equal(rows.every((row) => row.mark === 'DONE'), true)
+  assert.equal(rows.every((row) => row.who === '' && row.waiting === false), true)
 })
 
 test('a coach who missed the forming window cannot name a team', () => {
@@ -191,7 +225,9 @@ test('a coach who missed the forming window cannot name a team', () => {
   })
   assert.equal(rows[0].mark, 'NEXT')
   assert.equal(rows[0].action, '')
+  assert.equal(rows[0].who, 'YOU')
   assert.equal(rows[0].note, 'TEAMS JOIN WHILE THE SEASON IS FORMING')
+  assert.equal(rows[0].waiting, true)
 })
 
 test('the commissioner opens play ball once, and a stored failure stops that', () => {

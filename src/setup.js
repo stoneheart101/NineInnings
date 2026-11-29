@@ -34,7 +34,6 @@ export function setupRows({
   const order = Array.isArray(draft?.order) ? draft.order : []
   const pickIndex = Number(draft?.pick_index)
   const clockId = Number.isInteger(pickIndex) ? order[pickIndex] : ''
-  const waiting = clockId ? `WAITING ON ${clockName(teams, clockId)}` : 'WAITING ON THE DRAFT'
   const mineLeft = picksLeft(draft, teamId)
   const rows = []
 
@@ -44,20 +43,27 @@ export function setupRows({
     done: Boolean(hasTeam),
     note: '',
     action: '',
+    who: '',
+    ready: false,
   }
-  if (!hasTeam && forming) name.action = 'name'
-  else if (!hasTeam) name.note = 'TEAMS JOIN WHILE THE SEASON IS FORMING'
+  if (!hasTeam && forming) {
+    name.action = 'name'
+    name.who = 'YOU'
+  } else if (!hasTeam) {
+    name.note = 'TEAMS JOIN WHILE THE SEASON IS FORMING'
+    name.who = 'YOU'
+  }
   rows.push(name)
 
-  if (commissioner) {
-    rows.push({
-      id: 'teams',
-      title: 'TWO TEAMS',
-      done: teamCount >= 2,
-      note: teamCount >= 2 ? '' : 'NEED AT LEAST TWO TEAMS',
-      action: '',
-    })
-  }
+  rows.push({
+    id: 'teams',
+    title: 'TWO TEAMS',
+    done: teamCount >= 2,
+    note: teamCount >= 2 ? '' : 'NEED AT LEAST TWO TEAMS',
+    action: '',
+    who: teamCount >= 2 ? '' : 'COACHES',
+    ready: false,
+  })
 
   const draftRow = {
     id: 'draft',
@@ -65,10 +71,10 @@ export function setupRows({
     done: !forming,
     note: '',
     action: '',
+    who: forming ? 'THE COMMISSIONER' : '',
+    ready: false,
   }
   if (forming && commissioner && teamCount >= 2) draftRow.action = 'start'
-  else if (forming && !commissioner) draftRow.note = 'WAITING ON THE COMMISSIONER'
-  else if (forming && commissioner) draftRow.note = 'NEED AT LEAST TWO TEAMS'
   rows.push(draftRow)
 
   const pick = {
@@ -77,6 +83,8 @@ export function setupRows({
     done: false,
     note: '',
     action: '',
+    who: '',
+    ready: false,
   }
   if (!hasTeam) {
     pick.note = forming ? 'WAITING ON THE DRAFT' : 'TEAMS JOIN WHILE THE SEASON IS FORMING'
@@ -88,8 +96,9 @@ export function setupRows({
     pick.done = true
   } else if (drafting && clockId && clockId === teamId) {
     pick.action = 'pick'
+    pick.who = 'YOU'
   } else if (drafting && mineLeft > 0) {
-    pick.note = waiting
+    pick.who = clockName(teams, clockId)
   } else if (drafting && order.length && mineLeft === 0) {
     pick.done = true
   } else {
@@ -103,6 +112,8 @@ export function setupRows({
     done: active,
     note: '',
     action: '',
+    who: active ? '' : 'THE COMMISSIONER',
+    ready: false,
   }
   if (!active) {
     const error = String(startError || '').trim()
@@ -111,9 +122,8 @@ export function setupRows({
       if (commissioner) play.action = 'play'
     } else if (complete && drafting && commissioner) {
       play.note = 'STARTING THE SEASON'
-    } else if (complete && drafting) {
-      play.note = 'WAITING ON THE COMMISSIONER'
-    } else {
+      play.ready = true
+    } else if (!complete || !drafting) {
       play.note = 'WAITING ON THE DRAFT'
     }
   }
@@ -131,8 +141,10 @@ export function setupRows({
       id: row.id,
       title: row.title,
       mark,
-      note: row.note,
-      action: row.action,
+      note: row.done ? '' : row.note,
+      who: row.done ? '' : row.who,
+      action: row.done ? '' : row.action,
+      waiting: !row.done && !row.action && !row.ready,
     }
   })
 }

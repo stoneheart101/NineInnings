@@ -78,7 +78,7 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
       days,
       numberField('practice', 'PRACTICE EVERY', state.practice, 1, 14),
       numberField('weeks', 'WEEKS', state.weeks, 1, 20),
-      numberField('rounds', 'DRAFT ROUNDS', state.rounds, 1, 15),
+      numberField('rounds', 'DRAFT ROUNDS', state.rounds, 9, 15),
     )
     if (state.error) node.append(el('p', 'alert', state.error))
     node.addEventListener('submit', onSubmit)
@@ -108,7 +108,7 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
     const officialWeekdays = data.getAll('day').map(Number)
     const practice = whole(String(data.get('practice') || ''), 1, 14)
     const weeks = whole(String(data.get('weeks') || ''), 1, 20)
-    const rounds = whole(String(data.get('rounds') || ''), 1, 15)
+    const rounds = whole(String(data.get('rounds') || ''), 9, 15)
     state.name = seasonName
     state.days = officialWeekdays
     state.practice = String(data.get('practice') || '')
@@ -124,8 +124,13 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
       show()
       return
     }
-    if (practice == null || weeks == null || rounds == null) {
-      state.error = 'CHECK THE PRACTICE DAYS, WEEKS, AND ROUNDS'
+    if (practice == null || weeks == null) {
+      state.error = 'CHECK THE PRACTICE DAYS AND WEEKS'
+      show()
+      return
+    }
+    if (rounds == null) {
+      state.error = 'DRAFT ROUNDS START AT 9'
       show()
       return
     }

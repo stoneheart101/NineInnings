@@ -14,7 +14,7 @@ import { closePopup } from './popup.js'
 import { openSeasonPopup } from './open-season.js'
 import { routeFromHash } from './router.js'
 import { deskMenu, gameIdFromRoute, placeFromRoute, seasonIdFromRoute } from './menu.js'
-import { ownedSeasonId, seasonsForCoach } from './coach-home.js'
+import { joinableSeasons, ownedSeasonId, seasonsForCoach } from './coach-home.js'
 import { supabase } from './supabase.js'
 
 const field = document.querySelector('#field')
@@ -30,6 +30,7 @@ let coachName = ''
 let headerTeamName = ''
 let openSeasonLabel = ''
 let coachSeasons = null
+let coachJoins = []
 let seasonsRequest = 0
 let rememberedSeasonId = ''
 let rememberedTeamId = ''
@@ -58,6 +59,7 @@ function coachDetails() {
   const route = routeFromHash(window.location.hash)
   return {
     seasons: coachSeasons,
+    joins: coachJoins,
     seasonId: openSeasonIdFor(route),
     onPickSeason(season) {
       const current = openSeasonIdFor(routeFromHash(window.location.hash))
@@ -77,6 +79,14 @@ function coachDetails() {
           reopen?.()
         },
       })
+    },
+    onJoinSeason(season) {
+      nextSection = 'dashboard'
+      go(`/seasons/${season.id}`)
+    },
+    onJoinList() {
+      nextSection = ''
+      go('/seasons')
     },
   }
 }
@@ -184,6 +194,7 @@ async function refreshSeasons() {
   const userId = session.data.session?.user?.id
   if (!userId) {
     coachSeasons = []
+    coachJoins = []
     if (coachName) setCoach(coachName, coachDetails())
     return
   }
@@ -194,7 +205,13 @@ async function refreshSeasons() {
   if (request !== seasonsRequest) return
   if (seasons.error || teams.error) return
   const teamSeasonIds = (teams.data || []).map((row) => row.season_id)
-  coachSeasons = seasonsForCoach(seasons.data || [], userId, teamSeasonIds).map((row) => ({
+  const listed = seasons.data || []
+  coachSeasons = seasonsForCoach(listed, userId, teamSeasonIds).map((row) => ({
+    id: row.id,
+    name: row.name,
+    status: String(row.status || '').toUpperCase(),
+  }))
+  coachJoins = joinableSeasons(listed, userId, teamSeasonIds).map((row) => ({
     id: row.id,
     name: row.name,
     status: String(row.status || '').toUpperCase(),
@@ -370,6 +387,7 @@ supabase.auth.onAuthStateChange((event, session) => {
       coachName = ''
       openSeasonLabel = ''
       coachSeasons = null
+      coachJoins = []
       seasonsRequest += 1
       rememberedSeasonId = ''
       rememberedTeamId = ''

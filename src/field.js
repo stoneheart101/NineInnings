@@ -166,6 +166,16 @@ export function drawField(root, { onSignOut } = {}) {
         })
         body.append(openSeason)
       }
+      if (block.kind === 'join') {
+        const joinSeason = el('button', '', 'JOIN A SEASON')
+        joinSeason.type = 'button'
+        joinSeason.addEventListener('click', () => {
+          closeCoachMenu()
+          if (block.season) details.onJoinSeason?.(block.season)
+          else details.onJoinList?.()
+        })
+        body.append(joinSeason)
+      }
       if (block.kind === 'sign-out') {
         const signOut = el('button', 'coach-sign-out', 'SIGN OUT')
         signOut.type = 'button'
