@@ -2,7 +2,12 @@ export function seasonIsSetup(status) {
   return status === 'forming' || status === 'drafting'
 }
 
-export function dashboardShows({ status = '', hasTeam = false } = {}) {
+export function canEnterSeason({ status = '', hasTeam = false, commissioner = false } = {}) {
+  if (hasTeam || commissioner) return true
+  return status === 'forming'
+}
+
+export function dashboardShows({ status = '', hasTeam = false, commissioner = false } = {}) {
   if (seasonIsSetup(status)) {
     return {
       setup: true,
@@ -12,13 +17,14 @@ export function dashboardShows({ status = '', hasTeam = false } = {}) {
       outside: false,
     }
   }
+  const inside = Boolean(hasTeam) || Boolean(commissioner)
   const joined = Boolean(hasTeam)
   return {
     setup: false,
     next: joined,
     play: joined,
     played: joined,
-    outside: !joined,
+    outside: !inside,
   }
 }
 

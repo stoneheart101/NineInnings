@@ -14,6 +14,7 @@ import { closePopup } from './popup.js'
 import { openSeasonPopup } from './open-season.js'
 import { routeFromHash } from './router.js'
 import { deskMenu, gameIdFromRoute, placeFromRoute, seasonIdFromRoute } from './menu.js'
+import { ownedSeasonId, seasonsForCoach } from './coach-home.js'
 import { supabase } from './supabase.js'
 
 const field = document.querySelector('#field')
@@ -27,6 +28,7 @@ const { prompt, setCoach, setTeam: paintTeam, setTabs } = drawField(field, {
 
 let coachName = ''
 let headerTeamName = ''
+let openSeasonLabel = ''
 let coachSeasons = null
 let seasonsRequest = 0
 let rememberedSeasonId = ''
@@ -112,18 +114,22 @@ function applyTabs() {
   const openSeasonId = openSeasonIdFor(route)
   if (place === 'list') menuSection = ''
   const section = place === 'draft' ? 'draft' : place === 'recruiting' ? 'recruiting' : place === 'seasons' ? (nextSection || menuSection || 'dashboard') : ''
-  const seasonName = openSeasonId
-    ? (coachSeasons || []).find((season) => season.id === openSeasonId)?.name || ''
-    : ''
+  const joining = openSeasonId !== '' && openSeasonId === formingSeasonId && forming
+  const listed = Boolean(openSeasonId && (coachSeasons || []).some((season) => season.id === openSeasonId))
+  const homeId = ownedSeasonId(coachSeasons)
+  const seasonTabId = openSeasonId && (listed || joining) ? openSeasonId : (!openSeasonId ? homeId : '')
+  const seasonRow = (coachSeasons || []).find((season) => season.id === seasonTabId)
+  const seasonName = seasonRow?.name || (seasonTabId && seasonTabId === rememberedSeasonId ? openSeasonLabel : '')
   const items = deskMenu({
-    openSeasonId,
+    openSeasonId: seasonTabId || openSeasonId,
     teamId: teamIdFor(route),
     place,
     section,
     seasonName,
     teamName: headerTeamName,
+    showSeason: Boolean(seasonTabId),
     drafting: openSeasonId !== '' && openSeasonId === draftingSeasonId && drafting,
-    forming: openSeasonId !== '' && openSeasonId === formingSeasonId && forming,
+    forming: joining,
   })
   setTabs(items.map((item) => ({
     label: item.label,
@@ -146,6 +152,7 @@ function onDrafting(seasonId, active) {
 function onDesk(ctx) {
   const seasonId = ctx?.seasonId || ''
   const teamId = ctx?.teamId || ''
+  if (ctx && Object.hasOwn(ctx, 'seasonName')) openSeasonLabel = String(ctx.seasonName || '')
   const reported = ctx != null && Object.hasOwn(ctx, 'drafting')
   const draftChanged = reported
     ? assignDrafting(seasonId, ctx.drafting)
@@ -180,13 +187,14 @@ async function refreshSeasons() {
     if (coachName) setCoach(coachName, coachDetails())
     return
   }
-  const { data, error } = await supabase
-    .from('seasons')
-    .select('id, name, status')
-    .order('created_at', { ascending: false })
+  const [seasons, teams] = await Promise.all([
+    supabase.from('seasons').select('id, name, status, commissioner_id').order('created_at', { ascending: false }),
+    supabase.from('teams').select('season_id').eq('coach_id', userId),
+  ])
   if (request !== seasonsRequest) return
-  if (error) return
-  coachSeasons = (data || []).map((row) => ({
+  if (seasons.error || teams.error) return
+  const teamSeasonIds = (teams.data || []).map((row) => row.season_id)
+  coachSeasons = seasonsForCoach(seasons.data || [], userId, teamSeasonIds).map((row) => ({
     id: row.id,
     name: row.name,
     status: String(row.status || '').toUpperCase(),
@@ -197,34 +205,19 @@ async function refreshSeasons() {
   }
 }
 
-async function activeSeasonId() {
-  const session = await supabase.auth.getSession()
-  const userId = session.data.session?.user?.id
-  if (!userId) return ''
-  const [seasons, teams] = await Promise.all([
-    supabase.from('seasons').select('id').eq('status', 'active').order('created_at', { ascending: false }),
-    supabase.from('teams').select('season_id').eq('coach_id', userId),
-  ])
-  if (seasons.error) return ''
-  const active = seasons.data || []
-  if (!active.length) return ''
-  const mine = new Set(teams.error ? [] : (teams.data || []).map((row) => row.season_id))
-  return (active.find((row) => mine.has(row.id)) || active[0]).id
-}
-
 async function openActiveSeason() {
   prompt.classList.remove('sign-in')
   prompt.replaceChildren()
   setCoach(coachName, coachDetails())
   applyTabs()
-  refreshSeasons()
-  const id = await activeSeasonId()
+  await refreshSeasons()
   if (!coachName) return
   const route = routeFromHash(window.location.hash)
   if (route !== '/' && route !== '/seasons') {
     renderDesk()
     return
   }
+  const id = ownedSeasonId(coachSeasons)
   if (id) go(`/seasons/${id}`)
   else renderDesk()
 }
@@ -256,6 +249,14 @@ function renderDesk() {
       seasonId: seasonIdFromRoute(route),
       section,
       onOpen: (id) => go(`/seasons/${id}`),
+      onOpenSeason() {
+        openSeasonPopup({
+          onOpened(id) {
+            if (id) go(`/seasons/${id}`)
+            else renderDesk()
+          },
+        })
+      },
       onOpenDraft: () => go(`/seasons/${seasonIdFromRoute(route)}/draft`),
       onOpenGame: (id) => go(`/games/${id}`),
       onOpenReport: (id) => go(`/games/${id}/report`),
@@ -367,6 +368,7 @@ supabase.auth.onAuthStateChange((event, session) => {
   window.setTimeout(() => {
     if (event === 'SIGNED_OUT') {
       coachName = ''
+      openSeasonLabel = ''
       coachSeasons = null
       seasonsRequest += 1
       rememberedSeasonId = ''

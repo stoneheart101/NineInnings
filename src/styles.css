@@ -736,6 +736,7 @@ input.num {
   width: 100%;
 }
 
+.home-links,
 .play-link {
   display: grid;
   gap: 2px;

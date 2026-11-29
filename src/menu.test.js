@@ -5,34 +5,40 @@ import { deskMenu, draftIsActive, gameIdFromRoute, placeFromRoute, seasonIdFromR
 const SEASON = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 const TEAM = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
 
-test('the seasons list sends every tab to the list, with SEASON showing', () => {
+function tab(menu, id) {
+  return menu.find((item) => item.id === id)
+}
+
+test('an empty dash shows DASH and hides the season and the team', () => {
   const menu = deskMenu({ place: 'list' })
-  assert.deepEqual(menu.map((item) => item.label), ['DASH', 'TEAM', 'SEASON'])
-  assert.deepEqual(menu.map((item) => item.path), ['/seasons', '/seasons', '/seasons'])
-  assert.deepEqual(menu.map((item) => item.on), [false, false, true])
+  assert.deepEqual(menu.map((item) => item.label), ['DASH'])
+  assert.equal(menu[0].path, '/seasons')
+  assert.equal(menu[0].on, true)
   assert.equal(menu[0].section, 'dashboard')
-  assert.equal(menu[1].section, '')
+  assert.equal(tab(menu, 'team'), undefined)
+  assert.equal(tab(menu, 'seasons'), undefined)
 })
 
 test('the open season lands on DASH', () => {
   const menu = deskMenu({ openSeasonId: SEASON, place: 'seasons', section: 'dashboard' })
   assert.equal(menu[0].path, `/seasons/${SEASON}`)
   assert.equal(menu[0].on, true)
-  assert.equal(menu[2].on, false)
-  assert.equal(menu[2].section, 'recruiting')
+  assert.equal(tab(menu, 'team'), undefined)
+  assert.equal(tab(menu, 'seasons').on, false)
+  assert.equal(tab(menu, 'seasons').section, 'recruiting')
   const fresh = deskMenu({ openSeasonId: SEASON, place: 'seasons' })
   assert.equal(fresh[0].on, true)
-  assert.equal(fresh[2].on, false)
+  assert.equal(tab(fresh, 'seasons').on, false)
 })
 
-test('an open season with no team lands TEAM on DETAILS', () => {
+test('a season with no team keeps the team tab hidden', () => {
   const menu = deskMenu({ openSeasonId: SEASON, place: 'seasons', section: 'schedule' })
   assert.equal(menu[0].on, false)
-  assert.equal(menu[2].on, true)
-  assert.equal(menu[2].section, 'recruiting')
-  assert.equal(menu[1].path, `/seasons/${SEASON}`)
-  assert.equal(menu[1].section, 'details')
-  assert.equal(menu[1].on, false)
+  assert.equal(tab(menu, 'team'), undefined)
+  assert.equal(tab(menu, 'seasons').on, true)
+  assert.equal(tab(menu, 'seasons').section, 'recruiting')
+  const hidden = deskMenu({ openSeasonId: SEASON, place: 'seasons', section: 'schedule', showSeason: false })
+  assert.equal(tab(hidden, 'seasons'), undefined)
 })
 
 test('the team tab uses this coach team name', () => {
@@ -41,8 +47,7 @@ test('the team tab uses this coach team name', () => {
   assert.equal(menu[1].shrink, true)
   assert.equal(menu[1].path, `/teams/${TEAM}`)
   const idle = deskMenu({ openSeasonId: SEASON, place: 'seasons', section: 'dashboard' })
-  assert.equal(idle[1].label, 'TEAM')
-  assert.equal(idle[1].shrink, false)
+  assert.equal(tab(idle, 'team'), undefined)
 })
 
 test('TEAM opens the roster, and the clubhouse is a subtab', () => {
@@ -67,9 +72,10 @@ test('TEAM opens the roster, and the clubhouse is a subtab', () => {
 
 test('a forming season opens DETAILS from the SEASON tab', () => {
   const menu = deskMenu({ openSeasonId: SEASON, place: 'seasons', section: 'details', forming: true })
-  assert.equal(menu[2].section, 'details')
-  assert.equal(menu[2].on, true)
+  assert.equal(tab(menu, 'seasons').section, 'details')
+  assert.equal(tab(menu, 'seasons').on, true)
   assert.equal(menu[0].on, false)
+  assert.equal(tab(menu, 'team'), undefined)
 })
 
 test('an active draft puts DRAFT on the SEASON tab', () => {
@@ -79,11 +85,11 @@ test('an active draft puts DRAFT on the SEASON tab', () => {
   assert.equal(menu[2].path, `/seasons/${SEASON}`)
   assert.equal(menu[0].on, false)
   const inside = deskMenu({ openSeasonId: SEASON, place: 'seasons', section: 'pool', drafting: true })
-  assert.equal(inside[2].section, 'draft')
-  assert.equal(inside[2].on, true)
+  assert.equal(tab(inside, 'seasons').section, 'draft')
+  assert.equal(tab(inside, 'seasons').on, true)
   const idle = deskMenu({ openSeasonId: SEASON, place: 'seasons', section: 'details', drafting: false })
-  assert.equal(idle[2].section, 'recruiting')
-  assert.equal(idle[2].on, true)
+  assert.equal(tab(idle, 'seasons').section, 'recruiting')
+  assert.equal(tab(idle, 'seasons').on, true)
 })
 
 test('a draft is active only while picks are still being made', () => {
@@ -98,13 +104,13 @@ test('a draft is active only while picks are still being made', () => {
 test('the recruiting route keeps the season tab on and names that season', () => {
   const menu = deskMenu({ openSeasonId: SEASON, place: 'recruiting', seasonName: 'SUMMER BLOCK' })
   assert.equal(menu[0].on, false)
-  assert.equal(menu[2].on, true)
-  assert.equal(menu[2].label, 'SUMMER BLOCK')
-  assert.equal(menu[2].shrink, true)
-  assert.equal(menu[2].section, 'recruiting')
+  assert.equal(tab(menu, 'seasons').on, true)
+  assert.equal(tab(menu, 'seasons').label, 'SUMMER BLOCK')
+  assert.equal(tab(menu, 'seasons').shrink, true)
+  assert.equal(tab(menu, 'seasons').section, 'recruiting')
   const unnamed = deskMenu({ openSeasonId: SEASON, place: 'recruiting' })
-  assert.equal(unnamed[2].label, 'SEASON')
-  assert.equal(unnamed[2].shrink, false)
+  assert.equal(tab(unnamed, 'seasons').label, 'SEASON')
+  assert.equal(tab(unnamed, 'seasons').shrink, false)
 })
 
 test('a game leaves the three tabs up and DASH returns to that season', () => {

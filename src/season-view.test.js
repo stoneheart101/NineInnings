@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { dashboardShows, seasonSubtabs, showRecruitingTab } from './season-view.js'
+import { canEnterSeason, dashboardShows, seasonSubtabs, showRecruitingTab } from './season-view.js'
 
 test('setup hides the game cards through the draft and a finished draft', () => {
   for (const status of ['forming', 'drafting']) {
@@ -42,7 +42,13 @@ test('schedule sits to the left of details', () => {
   assert.deepEqual(seasonSubtabs({}).map((tab) => tab[1]), ['SCHEDULE', 'DETAILS'])
 })
 
-test('a season you have not joined hides recruits and games', () => {
+test('a season you have not joined stays closed', () => {
+  assert.equal(canEnterSeason({ status: 'active', hasTeam: false }), false)
+  assert.equal(canEnterSeason({ status: 'drafting', hasTeam: false }), false)
+  assert.equal(canEnterSeason({ status: 'completed', hasTeam: false }), false)
+  assert.equal(canEnterSeason({ status: 'forming', hasTeam: false }), true)
+  assert.equal(canEnterSeason({ status: 'active', commissioner: true }), true)
+  assert.equal(canEnterSeason({ status: 'active', hasTeam: true }), true)
   assert.deepEqual(dashboardShows({ status: 'active', hasTeam: false }), {
     setup: false,
     next: false,
@@ -50,5 +56,6 @@ test('a season you have not joined hides recruits and games', () => {
     played: false,
     outside: true,
   })
+  assert.equal(dashboardShows({ status: 'active', commissioner: true }).outside, false)
   assert.equal(showRecruitingTab({ hasTeam: false, hasRecruits: true }), false)
 })

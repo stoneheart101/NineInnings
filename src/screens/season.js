@@ -13,7 +13,7 @@ import { closePopup, mountPopup, popupKind } from '../popup.js'
 import { sameSeasonName } from '../season-name.js'
 import { lockStatus, nextOfficial } from '../next-game.js'
 import { draftComplete as draftIsComplete, setupRows, shouldAutoStart } from '../setup.js'
-import { dashboardShows, seasonSubtabs, showRecruitingTab } from '../season-view.js'
+import { canEnterSeason, dashboardShows, seasonSubtabs, showRecruitingTab } from '../season-view.js'
 import { bindChanges, seasonPendingChanges, seasonReadyChanges } from '../live.js'
 import { openChores } from '../chores.js'
 import { commissionerActions } from '../commissioner.js'
@@ -149,6 +149,13 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     gamesView: 'all',
     section: chosenSection(section),
     loaded: false,
+    left: false,
+  }
+
+  function leaveSeason() {
+    if (state.left) return
+    state.left = true
+    onLeave?.()
   }
 
   function paint() {
@@ -162,6 +169,12 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     }
     const season = !state.missing ? state.season : null
     const myTeam = season ? state.teams.find((team) => team.coach_id === state.userId) : null
+    const commissioner = Boolean(season && season.commissioner_id === state.userId)
+    if (season && !canEnterSeason({ status: season.status, hasTeam: Boolean(myTeam), commissioner })) {
+      setTeam?.(null)
+      leaveSeason()
+      return
+    }
     if (myTeam && season) {
       const held = heldPurse(state.bids, myTeam.id)
       setTeam?.({
@@ -181,6 +194,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     state.section = visible
     onDesk?.({
       seasonId: season?.id || '',
+      seasonName: season?.name || '',
       teamId: myTeam?.id || '',
       drafting: draftingNow,
       forming: Boolean(season && season.status === 'forming'),
@@ -200,26 +214,23 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const box = el('div', visible === 'dashboard' ? 'choices dashboard' : 'choices')
     if (visible === 'dashboard') {
       closeDraft()
-      const shown = dashboardShows({ status: season.status, hasTeam: Boolean(myTeam) })
+      const shown = dashboardShows({ status: season.status, hasTeam: Boolean(myTeam), commissioner })
       if (shown.setup) {
         const commission = commissionerBlock()
         if (commission) box.append(commission)
         box.append(setupBlock())
       }
-      else {
-        if (shown.outside) box.append(el('p', '', 'YOU ARE NOT IN THIS SEASON'))
-        else {
-          const chores = choreBlock()
-          if (chores) box.append(chores)
-          const bids = bidBlock()
-          if (bids) box.append(bids)
-          const tryouts = tryoutBlock()
-          if (tryouts) box.append(tryouts)
-          if (shown.next) box.append(futureBlock())
-          if (shown.play) {
-            const play = playCards()
-            if (play) box.append(play)
-          }
+      else if (!shown.outside) {
+        const chores = choreBlock()
+        if (chores) box.append(chores)
+        const bids = bidBlock()
+        if (bids) box.append(bids)
+        const tryouts = tryoutBlock()
+        if (tryouts) box.append(tryouts)
+        if (shown.next) box.append(futureBlock())
+        if (shown.play) {
+          const play = playCards()
+          if (play) box.append(play)
         }
         const standings = standingsSection()
         if (standings) box.append(standings)
@@ -846,13 +857,12 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
 
   function scheduleBlock() {
     const season = state.season
-    if (!myTeam()) return el('p', '', 'YOU ARE NOT IN THIS SEASON')
     if (state.gamesFailed && season.status === 'active') {
       return el('p', 'alert', 'THE SCHEDULE DID NOT LOAD')
     }
     const games = (state.games || []).filter((game) => !game.is_practice)
     if (!games.length) return el('p', '', 'NO GAMES YET')
-    const mineId = myTeam().id
+    const mineId = myTeam()?.id || ''
     const days = scheduleDays({
       games,
       teams: state.teams,

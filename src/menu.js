@@ -1,4 +1,6 @@
-// The signed-in menu is DASH, this coach's team, and the open season.
+// The signed-in menu is DASH, then this coach's team, then the open season.
+// The team tab waits until this coach has created a team.
+// The season tab waits until this coach has started or joined a season.
 export function draftIsActive(season, draft) {
   if (season?.status !== 'drafting') return false
   if (!draft) return true
@@ -8,17 +10,17 @@ export function draftIsActive(season, draft) {
   return !complete
 }
 
-export function deskMenu({ openSeasonId = '', teamId = '', place = 'list', drafting = false, forming = false, section = '', seasonName = '', teamName = '' } = {}) {
+export function deskMenu({ openSeasonId = '', teamId = '', place = 'list', drafting = false, forming = false, section = '', seasonName = '', teamName = '', showSeason } = {}) {
   const seasonPath = openSeasonId ? `/seasons/${openSeasonId}` : '/seasons'
-  const joined = openSeasonId ? { path: seasonPath, section: 'details' } : { path: '/seasons', section: '' }
   const inSeason = place === 'seasons' || place === 'draft' || place === 'recruiting'
   const shown = place === 'draft' ? 'draft' : place === 'recruiting' ? 'recruiting' : section
-  const onDashboard = place === 'seasons' && (shown === 'dashboard' || shown === '')
-  const onSeason = place === 'list' || place === 'draft' || (inSeason && !onDashboard && shown !== '')
+  const onDashboard = place === 'list' || (place === 'seasons' && (shown === 'dashboard' || shown === ''))
+  const onSeason = !onDashboard && (place === 'draft' || place === 'recruiting' || (inSeason && shown !== ''))
   const seasonSection = forming ? 'details' : drafting ? 'draft' : 'recruiting'
   const named = String(seasonName || '').trim()
   const club = String(teamName || '').trim()
-  return [
+  const seasonVisible = showSeason == null ? Boolean(openSeasonId) : Boolean(showSeason)
+  const items = [
     {
       id: 'dashboard',
       label: 'DASH',
@@ -26,22 +28,28 @@ export function deskMenu({ openSeasonId = '', teamId = '', place = 'list', draft
       section: 'dashboard',
       on: onDashboard,
     },
-    {
+  ]
+  if (teamId) {
+    items.push({
       id: 'team',
       label: club || 'TEAM',
       shrink: Boolean(club),
-      ...(teamId ? { path: `/teams/${teamId}`, section: '' } : joined),
+      path: `/teams/${teamId}`,
+      section: '',
       on: place === 'roster' || place === 'clubhouse' || place === 'field',
-    },
-    {
+    })
+  }
+  if (seasonVisible) {
+    items.push({
       id: 'seasons',
       label: named || 'SEASON',
       shrink: Boolean(named),
       path: seasonPath,
       section: seasonSection,
       on: onSeason,
-    },
-  ]
+    })
+  }
+  return items
 }
 
 export function teamTabs(teamId = '') {
