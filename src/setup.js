@@ -5,8 +5,11 @@ export function draftComplete(draft) {
   return order.length > 0 && Number.isInteger(pickIndex) && pickIndex >= order.length
 }
 
-function clockName(teams, id) {
-  return teams.find((team) => team.id === id)?.name || 'THE NEXT CLUB'
+const ACTION_LABEL = {
+  name: 'SUBMIT',
+  start: 'GO',
+  play: 'GO',
+  pick: 'NEXT',
 }
 
 function picksLeft(draft, teamId) {
@@ -24,7 +27,6 @@ export function setupRows({
   teamId = '',
   teamCount = 0,
   draft = null,
-  teams = [],
   startError = '',
 } = {}) {
   const active = status === 'active' || status === 'completed'
@@ -32,46 +34,39 @@ export function setupRows({
   const drafting = status === 'drafting'
   const complete = draftComplete(draft)
   const order = Array.isArray(draft?.order) ? draft.order : []
-  const pickIndex = Number(draft?.pick_index)
-  const clockId = Number.isInteger(pickIndex) ? order[pickIndex] : ''
   const mineLeft = picksLeft(draft, teamId)
   const rows = []
 
   const name = {
     id: 'name',
     title: 'NAME YOUR TEAM',
+    who: 'you',
     done: Boolean(hasTeam),
     note: '',
     action: '',
-    who: '',
     ready: false,
   }
-  if (!hasTeam && forming) {
-    name.action = 'name'
-    name.who = 'YOU'
-  } else if (!hasTeam) {
-    name.note = 'TEAMS JOIN WHILE THE SEASON IS FORMING'
-    name.who = 'YOU'
-  }
+  if (!hasTeam && forming) name.action = 'name'
+  else if (!hasTeam) name.note = 'TEAMS JOIN WHILE THE SEASON IS FORMING'
   rows.push(name)
 
   rows.push({
     id: 'teams',
-    title: 'TWO TEAMS',
+    title: 'TEAMS JOINING',
+    who: 'coaches',
     done: teamCount >= 2,
-    note: teamCount >= 2 ? '' : 'NEED AT LEAST TWO TEAMS',
+    note: 'WAITING FOR MORE TEAMS TO JOIN',
     action: '',
-    who: teamCount >= 2 ? '' : 'COACHES',
     ready: false,
   })
 
   const draftRow = {
     id: 'draft',
     title: 'START THE DRAFT',
+    who: 'commissioner',
     done: !forming,
     note: '',
     action: '',
-    who: forming ? 'THE COMMISSIONER' : '',
     ready: false,
   }
   if (forming && commissioner && teamCount >= 2) draftRow.action = 'start'
@@ -80,39 +75,25 @@ export function setupRows({
   const pick = {
     id: 'pick',
     title: 'MAKE YOUR PICK',
+    who: 'coaches',
     done: false,
     note: '',
     action: '',
-    who: '',
     ready: false,
   }
-  if (!hasTeam) {
-    pick.note = forming ? 'WAITING ON THE DRAFT' : 'TEAMS JOIN WHILE THE SEASON IS FORMING'
-  } else if (active) {
-    pick.done = true
-  } else if (forming) {
-    pick.note = 'WAITING ON THE DRAFT'
-  } else if (drafting && complete) {
-    pick.done = true
-  } else if (drafting && clockId && clockId === teamId) {
-    pick.action = 'pick'
-    pick.who = 'YOU'
-  } else if (drafting && mineLeft > 0) {
-    pick.who = clockName(teams, clockId)
-  } else if (drafting && order.length && mineLeft === 0) {
-    pick.done = true
-  } else {
-    pick.note = 'WAITING ON THE DRAFT'
-  }
+  if (active || (drafting && complete)) pick.done = true
+  else if (hasTeam && drafting && order.length && mineLeft === 0) pick.done = true
+  else if (drafting) pick.action = 'pick'
+  else pick.note = 'WAITING ON THE DRAFT'
   rows.push(pick)
 
   const play = {
     id: 'play',
     title: 'PLAY BALL',
+    who: 'commissioner',
     done: active,
     note: '',
     action: '',
-    who: active ? '' : 'THE COMMISSIONER',
     ready: false,
   }
   if (!active) {
@@ -129,24 +110,14 @@ export function setupRows({
   }
   rows.push(play)
 
-  let markedNext = false
-  return rows.map((row) => {
-    let mark = 'LATER'
-    if (row.done) mark = 'DONE'
-    else if (!markedNext) {
-      mark = 'NEXT'
-      markedNext = true
-    }
-    return {
-      id: row.id,
-      title: row.title,
-      mark,
-      note: row.done ? '' : row.note,
-      who: row.done ? '' : row.who,
-      action: row.done ? '' : row.action,
-      waiting: !row.done && !row.action && !row.ready,
-    }
-  })
+  return rows.filter((row) => !row.done).map((row) => ({
+    id: row.id,
+    title: `${row.title} (${row.who})`,
+    note: row.note,
+    action: row.action,
+    label: ACTION_LABEL[row.action] || '',
+    waiting: !row.action && !row.ready,
+  }))
 }
 
 export function shouldAutoStart({

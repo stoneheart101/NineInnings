@@ -170,9 +170,9 @@ export function drawField(root, { onSignOut } = {}) {
         const joinSeason = el('button', '', 'JOIN A SEASON')
         joinSeason.type = 'button'
         joinSeason.addEventListener('click', () => {
+          const reopen = () => openCoachMenu()
           closeCoachMenu()
-          if (block.season) details.onJoinSeason?.(block.season)
-          else details.onJoinList?.()
+          details.onJoin?.({ seasons: block.seasons, reopen })
         })
         body.append(joinSeason)
       }

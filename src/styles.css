@@ -468,6 +468,10 @@ input.num {
   text-align: left;
 }
 
+.card.seen {
+  border-color: var(--mark);
+}
+
 .card[role='link'],
 .season-card[role='link'] {
   cursor: pointer;
@@ -1096,10 +1100,6 @@ button.kid-name {
   opacity: 0.7;
 }
 
-.kid-card.pickable {
-  cursor: pointer;
-}
-
 .drafted-kid {
   display: flex;
   flex-wrap: wrap;
@@ -1117,22 +1117,6 @@ button.kid-name {
     color: #000;
   }
 
-  .kid-card.pickable:hover,
-  .kid-card.pickable:focus-visible {
-    background: var(--mark);
-    color: #000;
-  }
-
-  .kid-card.pickable:hover .season-name,
-  .kid-card.pickable:hover .season-role,
-  .kid-card.pickable:hover .sex-m,
-  .kid-card.pickable:hover .home-help,
-  .kid-card.pickable:focus-visible .season-name,
-  .kid-card.pickable:focus-visible .season-role,
-  .kid-card.pickable:focus-visible .sex-m,
-  .kid-card.pickable:focus-visible .home-help {
-    color: #000;
-  }
 }
 
 .draft-host {

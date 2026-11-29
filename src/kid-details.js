@@ -192,6 +192,13 @@ export function kidDetailBody({ stats, sex, perk, help, position, played, played
   return body
 }
 
+export function markSeenCard(root, card) {
+  if (!card) return
+  const scope = root || card.parentElement
+  scope?.querySelectorAll('.card.seen').forEach((node) => node.classList.remove('seen'))
+  card.classList.add('seen')
+}
+
 export function detailsButton(onOpen) {
   const button = document.createElement('button')
   button.type = 'button'

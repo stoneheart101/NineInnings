@@ -24,7 +24,7 @@ import { heldPurse } from '../held-purse.js'
 import { placeLine, rewardLine, rewardVersions, rewardsReady, sideOf } from '../game-purse.js'
 import { nameClass, perkHelp, perkLine } from '../home-perk.js'
 import { CLUB_NAME_ERROR, CLUB_NAME_LIMIT, cleanClubName, clubNameOk } from '../club-name.js'
-import { KID_STATS, detailsButton, showKidPopup } from '../kid-details.js'
+import { KID_STATS, detailsButton, markSeenCard, showKidPopup } from '../kid-details.js'
 import { filterBar, sortedByStat, statSortRow } from '../stat-sort.js'
 
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
@@ -144,6 +144,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     deleteTyped: '',
     deleteError: '',
     detailId: '',
+    seenId: '',
     recruitSort: '',
     gamesView: 'all',
     section: chosenSection(section),
@@ -214,7 +215,10 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     if (visible === 'dashboard') {
       closeDraft()
       const shown = dashboardShows({ status: season.status, hasTeam: Boolean(myTeam), commissioner })
-      if (shown.setup) box.append(setupBlock())
+      if (shown.setup) {
+        const setup = setupBlock()
+        if (setup) box.append(setup)
+      }
       else if (!shown.outside) {
         const chores = choreBlock()
         if (chores) box.append(chores)
@@ -307,9 +311,9 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       teamId: team?.id || '',
       teamCount: state.teams.length,
       draft: state.draftFailed ? null : state.draft,
-      teams: state.teams,
       startError: season.start_error || state.playError || '',
     })
+    if (!rows.length) return null
     const wrap = el('div', 'played-list')
     wrap.append(el('p', 'section', 'SET UP'))
     for (const row of rows) wrap.append(setupCard(row))
@@ -328,16 +332,16 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     head.append(el('span', 'card-title', row.title))
     const actions = el('div', 'card-actions')
     if (naming) {
-      const save = el('button', '', 'NAME THE TEAM')
+      const save = el('button', '', row.label)
       save.type = 'submit'
       save.disabled = state.busy
       actions.append(save)
     } else if (row.action === 'start') {
-      actions.append(seasonAction('START THE DRAFT', onStart))
+      actions.append(seasonAction(row.label, onStart))
     } else if (row.action === 'play') {
-      actions.append(seasonAction('PLAY BALL', onPlay))
+      actions.append(seasonAction(row.label, onPlay))
     } else if (row.action === 'pick') {
-      const open = el('button', '', 'OPEN THE DRAFT')
+      const open = el('button', '', row.label)
       open.type = 'button'
       open.addEventListener('click', () => {
         state.section = 'draft'
@@ -347,7 +351,6 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     }
     if (actions.childNodes.length) head.append(actions)
     card.append(head)
-    if (row.who) card.append(el('p', '', row.who))
     if (row.note) card.append(el('p', '', row.note))
     if (naming) {
       const name = document.createElement('input')
@@ -361,7 +364,6 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       nameLabel.append(el('span', '', 'NAME'), name)
       card.append(nameLabel)
     }
-    if (row.mark) card.append(el('p', 'card-wait', row.mark))
     if (row.id === 'draft' && state.draftError) card.append(el('p', 'alert', state.draftError))
     if (row.id === 'play' && state.playError && state.playError !== row.note) {
       card.append(el('p', 'alert', state.playError))
@@ -729,7 +731,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const idle = forming ? 'details' : draftingNow ? 'draft' : 'schedule'
     let next = shownSection(section, draftingNow)
     if (forming && (next === 'schedule' || next === 'draft')) next = 'details'
-    if (next === 'pool' && !poolShown()) next = idle
+    if (next === 'pool' && (draftingNow || !poolShown())) next = idle
     if (next === 'recruiting' && !recruitShown()) next = idle
     return next
   }
@@ -1047,10 +1049,11 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     wrap.append(el('p', 'section', 'TRYOUTS'))
     for (const kid of open) {
       const card = el('div', 'card tryout')
+      if (state.seenId === kid.id) card.classList.add('seen')
       const head = el('div', 'card-head')
       head.append(el('span', nameClass(kid.home_perk, 'card-title'), kidName(kid)))
       const actions = el('div', 'card-actions')
-      actions.append(detailsButton(() => openDetails(kid)))
+      actions.append(detailsButton(() => openDetails(kid, card)))
       head.append(actions)
       card.append(head, el('p', 'card-wait', tryoutWaitLine(coachesLeft(kid))))
       wrap.append(card)
@@ -1064,6 +1067,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
 
   function bidCard(bid, kid) {
     const card = el('div', 'card')
+    if (state.seenId === kid.id) card.classList.add('seen')
     const head = el('div', 'card-head')
     head.append(el('span', nameClass(kid.home_perk, 'card-title'), kidName(kid)))
     const actions = el('div', 'card-actions')
@@ -1071,7 +1075,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const leader = bid.high_team_id === team?.id
     const note = highBidNote(leader)
     if (note) {
-      actions.append(detailsButton(() => openDetails(kid)))
+      actions.append(detailsButton(() => openDetails(kid, card)))
       head.append(actions)
       card.append(head, el('p', '', highBidLine(bid)))
       if (state.bidError && state.bidKid === kid.id) card.append(el('p', 'alert', state.bidError))
@@ -1088,7 +1092,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const raise = bidButton(pay ? raiseLabel(pay.bottlecaps) : 'RAISE BC AND LOSE 1 REP', () => onBid('raise', kid.id, 'bottlecaps'))
     raise.disabled = state.bidBusy || full || !pay || shortRep || shortCaps
     actions.append(raise)
-    actions.append(detailsButton(() => openDetails(kid)))
+    actions.append(detailsButton(() => openDetails(kid, card)))
     head.append(actions)
     card.append(head, el('p', '', highBidLine(bid)))
     card.append(el('p', '', 'BIDDING TOO MUCH HURTS YOUR REPUTATION.'))
@@ -1139,6 +1143,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const offered = myPass(kid)?.choice === 'tryout'
     const tone = passed ? 'card kid-card passed' : kid.offer === 'tryout' ? 'card kid-card tryout' : 'card kid-card'
     const card = el('div', tone)
+    if (state.seenId === kid.id) card.classList.add('seen')
     const head = el('div', 'card-head')
     const title = el('span', 'kid-title')
     title.append(el('span', nameClass(kid.home_perk), kidName(kid)))
@@ -1177,7 +1182,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       if (showReason) reason = closed
       else if (joined && state.bidBusy) reason = 'THAT BID IS IN PROGRESS'
     }
-    actions.append(detailsButton(() => openDetails(kid)))
+    actions.append(detailsButton(() => openDetails(kid, card)))
     head.append(actions)
     card.append(head)
     if (kid.flavor) card.append(el('span', '', kid.flavor))
@@ -1205,9 +1210,11 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     return card
   }
 
-  function openDetails(kid) {
+  function openDetails(kid, card) {
+    state.seenId = kid.id
     state.detailId = kid.id
     state.coverKid = ''
+    markSeenCard(host, card)
     presentKid()
   }
 

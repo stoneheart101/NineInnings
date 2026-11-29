@@ -21,3 +21,12 @@ export function poolPick({ myTurn = false, busy = false } = {}) {
   if (busy) return { enabled: false, reason: 'THAT PICK IS IN PROGRESS' }
   return { enabled: true, reason: '' }
 }
+
+export function clockLine(name, mine) {
+  const who = name || 'TEAM'
+  return mine ? `ON THE CLOCK: ${who} (YOUR PICK)` : `ON THE CLOCK: ${who}`
+}
+
+export function picksToggle(open) {
+  return open ? 'LESS PICKS...' : 'MORE PICKS...'
+}

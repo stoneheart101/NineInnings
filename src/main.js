@@ -12,6 +12,7 @@ import { closeMatchup, renderMatchup } from './screens/matchup.js'
 import { renderReport } from './screens/report.js'
 import { closePopup } from './popup.js'
 import { openSeasonPopup } from './open-season.js'
+import { openJoinPopup } from './join-season.js'
 import { routeFromHash } from './router.js'
 import { deskMenu, gameIdFromRoute, placeFromRoute, seasonIdFromRoute } from './menu.js'
 import { joinableSeasons, ownedSeasonId, seasonsForCoach } from './coach-home.js'
@@ -80,13 +81,17 @@ function coachDetails() {
         },
       })
     },
-    onJoinSeason(season) {
-      nextSection = 'dashboard'
-      go(`/seasons/${season.id}`)
-    },
-    onJoinList() {
-      nextSection = ''
-      go('/seasons')
+    onJoin({ seasons, reopen }) {
+      openJoinPopup({
+        seasons,
+        onJoin(season) {
+          nextSection = 'dashboard'
+          go(`/seasons/${season.id}`)
+        },
+        onCancel() {
+          reopen?.()
+        },
+      })
     },
   }
 }

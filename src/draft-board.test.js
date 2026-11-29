@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { draftedKids, draftedLine, poolPick } from './draft-board.js'
+import { clockLine, draftedKids, draftedLine, picksToggle, poolPick } from './draft-board.js'
 
 const KID = {
   id: 'kid-1',
@@ -33,8 +33,15 @@ test('an open drafted list is the name and the seven stats', () => {
   assert.equal(JSON.stringify(kids).includes('flavor'), false)
 })
 
-test('the pool card is the pick, and a pick in progress says so', () => {
+test('pick is enabled only on your turn, and a pick in progress says so', () => {
   assert.deepEqual(poolPick({ myTurn: true, busy: false }), { enabled: true, reason: '' })
   assert.deepEqual(poolPick({ myTurn: true, busy: true }), { enabled: false, reason: 'THAT PICK IS IN PROGRESS' })
   assert.deepEqual(poolPick({ myTurn: false, busy: false }), { enabled: false, reason: '' })
+})
+
+test('the clock names your pick, and the order toggle says more picks', () => {
+  assert.equal(clockLine('FUNNYBUNNYS', true), 'ON THE CLOCK: FUNNYBUNNYS (YOUR PICK)')
+  assert.equal(clockLine('FUNNYBUNNYS', false), 'ON THE CLOCK: FUNNYBUNNYS')
+  assert.equal(picksToggle(false), 'MORE PICKS...')
+  assert.equal(picksToggle(true), 'LESS PICKS...')
 })

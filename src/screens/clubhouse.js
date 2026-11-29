@@ -64,7 +64,7 @@ export function renderClubhouse(prompt, { teamId, setTeam, onDesk, onOpen }) {
 
   function paint() {
     if (prompt.dataset.paint !== token) return
-    if (popupKind() !== 'coach' && popupKind() !== 'season') closePopup()
+    if (popupKind() !== 'coach' && popupKind() !== 'season' && popupKind() !== 'join') closePopup()
     prompt.replaceChildren()
     const box = el('div', 'choices')
 

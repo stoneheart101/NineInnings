@@ -2,10 +2,10 @@ import { supabase } from '../supabase.js'
 import { fetchHeld } from '../held-purse.js'
 import { draftIsActive } from '../menu.js'
 import { statChip } from '../stat-color.js'
-import { draftedKids, draftedLine, poolPick } from '../draft-board.js'
+import { clockLine, draftedKids, draftedLine, picksToggle, poolPick } from '../draft-board.js'
 import { nameClass, perkHelp, perkLine } from '../home-perk.js'
 import { closePopup, popupKind } from '../popup.js'
-import { KID_STATS, detailsButton, showKidPopup } from '../kid-details.js'
+import { KID_STATS, detailsButton, markSeenCard, showKidPopup } from '../kid-details.js'
 import { sortedByStat, statSortRow } from '../stat-sort.js'
 
 function el(tag, className, text) {
@@ -53,6 +53,7 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, heading = true 
     openClubs: {},
     held: { bottlecaps: 0, reputation: 0 },
     detailId: '',
+    seenId: '',
     games: [],
     gamesFailed: false,
   }
@@ -102,7 +103,7 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, heading = true 
     if (!state.draft) {
       box.append(el('p', '', 'THE DRAFT HAS NOT STARTED'))
     } else if (clock) {
-      box.append(el('p', 'season-role', `ON THE CLOCK: ${teamName(clock)}`))
+      box.append(el('p', 'season-role', clockLine(teamName(clock), Boolean(mine && mine.id === clock))))
     } else if (order.length) {
       box.append(el('p', 'season-role', 'THE DRAFT IS COMPLETE'))
     }
@@ -141,7 +142,7 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, heading = true 
 
   function orderMore(order, pickIndex) {
     const node = el('div', 'choices')
-    const more = el('button', '', state.more ? 'LESS...' : 'MORE...')
+    const more = el('button', '', picksToggle(state.more))
     more.type = 'button'
     more.addEventListener('click', () => {
       state.more = !state.more
@@ -216,10 +217,9 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, heading = true 
     node.append(roster)
 
     node.append(el('p', 'section', 'THE POOL'))
-    if (myTurn) node.append(el('p', 'season-role', 'YOUR PICK'))
     if (myTurn && state.busy) node.append(el('p', 'why', poolPick({ myTurn: true, busy: true }).reason))
     const pool = sortedPool(state.kids.filter((kid) => !kid.team_id))
-    if (myTurn && pool.length) node.append(sortRow())
+    node.append(sortRow())
     const poolList = el('div', 'draft-pool')
     if (!pool.length) poolList.append(el('p', '', 'NO KIDS LEFT'))
     else for (const kid of pool) poolList.append(kidCard(kid, myTurn))
@@ -253,15 +253,22 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, heading = true 
 
   function kidCard(kid, myTurn) {
     const pick = poolPick({ myTurn, busy: state.busy })
-    const card = el('div', pick.enabled ? 'card kid-card pickable' : 'card kid-card')
+    const card = el('div', 'card kid-card')
+    if (state.seenId === kid.id) card.classList.add('seen')
     const head = el('div', 'card-head')
     const title = el('span', 'kid-title')
     const nick = kid.nickname ? ` "${kid.nickname}"` : ''
     title.append(el('span', nameClass(kid.home_perk), `${kidName(kid)}${nick}`))
     head.append(title)
     const actions = el('div', 'card-actions')
-    actions.append(detailsButton(() => {
+    const choose = el('button', '', 'PICK')
+    choose.type = 'button'
+    choose.disabled = !pick.enabled
+    if (pick.enabled) choose.addEventListener('click', () => onPick(kid.id))
+    actions.append(choose, detailsButton(() => {
+      state.seenId = kid.id
       state.detailId = kid.id
+      markSeenCard(prompt, card)
       presentKid()
     }))
     head.append(actions)
@@ -273,20 +280,6 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, heading = true 
     for (const [stat, label] of KID_STATS) stats.append(statChip(label, kid.base_stats?.[stat]))
     card.append(stats)
     if (state.pickError && state.pickKid === kid.id) card.append(el('p', 'alert', state.pickError))
-    if (!pick.enabled) return card
-    card.tabIndex = 0
-    card.setAttribute('role', 'button')
-    const choose = () => onPick(kid.id)
-    card.addEventListener('click', (event) => {
-      if (event.target.closest('button')) return
-      choose()
-    })
-    card.addEventListener('keydown', (event) => {
-      if (event.target !== card) return
-      if (event.key !== 'Enter' && event.key !== ' ') return
-      event.preventDefault()
-      choose()
-    })
     return card
   }
 

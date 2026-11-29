@@ -34,7 +34,7 @@ export function showRecruitingTab({ hasTeam = false, hasRecruits = false } = {})
 
 export function seasonSubtabs({ forming = false, drafting = false, pool = false, recruiting = false } = {}) {
   const tabs = []
-  if (pool) tabs.push(['pool', 'THE POOL'])
+  if (pool && !drafting) tabs.push(['pool', 'THE POOL'])
   if (recruiting) tabs.push(['recruiting', 'RECRUITING'])
   if (!forming) tabs.push(drafting ? ['draft', 'DRAFT'] : ['schedule', 'SCHEDULE'])
   tabs.push(['details', 'DETAILS'])

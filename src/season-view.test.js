@@ -33,7 +33,7 @@ test('schedule sits to the left of details', () => {
   )
   assert.deepEqual(
     seasonSubtabs({ drafting: true, pool: true, recruiting: true }).map((tab) => tab[0]),
-    ['pool', 'recruiting', 'draft', 'details'],
+    ['recruiting', 'draft', 'details'],
   )
   assert.deepEqual(
     seasonSubtabs({ forming: true, pool: true, recruiting: true }).map((tab) => tab[0]),

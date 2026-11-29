@@ -6,7 +6,7 @@ import { WHY } from '../why.js'
 import { hideToast, showToast } from '../toast.js'
 import { teamTabRow } from '../team-tabs.js'
 import { nameClass, perkHelp, perkLine } from '../home-perk.js'
-import { KID_STATS, detailsButton, showKidPopup } from '../kid-details.js'
+import { KID_STATS, detailsButton, markSeenCard, showKidPopup } from '../kid-details.js'
 import { sortedByStat, statSortRow } from '../stat-sort.js'
 
 const SLOTS = [
@@ -74,6 +74,7 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onOpen }) {
     loaded: false,
     held: { bottlecaps: 0, reputation: 0 },
     detailId: '',
+    seenId: '',
     sort: '',
     games: [],
     gamesFailed: false,
@@ -99,7 +100,7 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onOpen }) {
     if (prompt.dataset.paint !== token) return
     if (state.busy || state.lineupBusy) showToast(WHY.rosterChange, token)
     else hideToast(token)
-    if (popupKind() !== 'coach' && popupKind() !== 'season' && popupKind() !== 'kid') closePopup()
+    if (popupKind() !== 'coach' && popupKind() !== 'season' && popupKind() !== 'kid' && popupKind() !== 'join') closePopup()
     prompt.replaceChildren()
     const box = el('div', 'choices')
 
@@ -223,6 +224,7 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onOpen }) {
 
   function kidCard(kid) {
     const card = el('div', 'card kid-card')
+    if (state.seenId === kid.id) card.classList.add('seen')
     const head = el('div', 'card-head')
     const title = el('span', 'kid-title')
     title.append(el('span', nameClass(kid.home_perk), kidLabel(kid)))
@@ -239,7 +241,9 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onOpen }) {
     })
     const actions = el('div', 'card-actions')
     actions.append(release, detailsButton(() => {
+      state.seenId = kid.id
       state.detailId = kid.id
+      markSeenCard(prompt, card)
       presentKid()
     }))
     head.append(actions)
