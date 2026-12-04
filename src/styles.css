@@ -985,16 +985,34 @@ button.edge {
   margin-right: 0.55em;
 }
 
-.bid-amount {
-  width: 5.5ch;
-  max-width: 6rem;
-  font: inherit;
-  font-size: max(16px, 0.72em);
-  color: var(--ink);
+.bid-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.turn-left {
+  width: 100%;
+  margin: 0.15em 0 0;
+  color: var(--mark);
+}
+
+.window-clock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  width: 100%;
+}
+
+.window-clock select {
+  font-size: max(16px, 1em);
   background: #000;
+  color: var(--ink);
   border: 2px solid #d0d0d0;
-  padding: 0 4px;
-  text-align: right;
+  padding: 4px 8px;
 }
 
 .card-foot {
@@ -1095,9 +1113,9 @@ button.kid-name {
     padding: 8px 4px;
   }
 
-  .bid-amount {
+  .bid-steps button,
+  .window-clock select {
     min-height: 44px;
-    min-width: 44px;
   }
 }
 
@@ -1207,12 +1225,34 @@ button.kid-name {
   opacity: 0.7;
 }
 
+.drafted-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: clamp(7px, 1.2vw, 12px);
+  width: 100%;
+}
+
 .drafted-kid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  align-items: baseline;
+  display: grid;
+  gap: 2px;
   min-width: 0;
+}
+
+.drafted-stats {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  width: 100%;
+}
+
+.drafted-stats .kid-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  font-size: clamp(11px, 2.2cqi, 0.62em);
+  line-height: 1.05;
+  white-space: nowrap;
 }
 
 @media (hover: hover) and (pointer: fine) {

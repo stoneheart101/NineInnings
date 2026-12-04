@@ -23,10 +23,11 @@ test('an open season listens for the tables another coach can change', () => {
     'recruit_bids:season_id=eq.season-1',
     'recruit_offers:season_id=eq.season-1',
     'recruit_passes:season_id=eq.season-1',
+    'turn_clocks:season_id=eq.season-1',
   ])
   assert.deepEqual(seasonReadyChanges('season-1').map((row) => row.table), ['players', 'draft_state'])
   const pending = seasonPendingChanges('season-1').map((row) => row.table)
-  assert.deepEqual(pending, ['seasons', 'teams', 'games', 'standings', 'recruit_bids', 'recruit_offers', 'recruit_passes'])
+  assert.deepEqual(pending, ['seasons', 'teams', 'games', 'standings', 'recruit_bids', 'recruit_offers', 'recruit_passes', 'turn_clocks'])
   assert.equal(pending.includes('players'), false)
 })
 

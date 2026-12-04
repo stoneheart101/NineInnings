@@ -12,6 +12,7 @@ export function seasonChanges(seasonId) {
     { table: 'recruit_bids', filter: season },
     { table: 'recruit_offers', filter: season },
     { table: 'recruit_passes', filter: season },
+    { table: 'turn_clocks', filter: season },
   ]
 }
 

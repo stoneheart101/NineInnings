@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bidLabel, chosenBid, coverDue, firstBidCaps, raiseCost, raiseDue, raiseLabel, recruitPrice, reputationMedian, standingDue } from './recruit-price.js'
+import { bidLabel, bidSteps, chosenBid, coverDue, firstBidCaps, raiseCost, raiseDue, raiseLabel, recruitPrice, reputationMedian, standingDue } from './recruit-price.js'
 
 const field = [20, 10, 12, 10]
 
@@ -117,6 +117,20 @@ test('covering short reputation spends two bottlecaps a point and no extra reput
   const due = coverDue({ reputation: 10, bottlecaps: 5 }, 7)
   assert.deepEqual(due, { reputation: 7, bottlecaps: 11, unpaid: 3 })
   assert.equal(coverDue({ reputation: 10, bottlecaps: 5 }, 10), null)
+})
+
+test('a bid is 1, 2, or 3 above the high bid', () => {
+  assert.deepEqual(bidSteps(0).map((step) => step.bottlecaps), [1, 2, 3])
+  assert.deepEqual(bidSteps(null).map((step) => step.label), [
+    'BID 1 BC AND LOSE 1 REP',
+    'BID 2 BC AND LOSE 1 REP',
+    'BID 3 BC AND LOSE 1 REP',
+  ])
+  assert.deepEqual(bidSteps(5).map((step) => [step.step, step.bottlecaps, step.label]), [
+    [1, 6, 'RAISE 1 BC AND LOSE 1 REP'],
+    [2, 7, 'RAISE 2 BC AND LOSE 1 REP'],
+    [3, 8, 'RAISE 3 BC AND LOSE 1 REP'],
+  ])
 })
 
 test('the bid button spends bottlecaps and loses one reputation', () => {

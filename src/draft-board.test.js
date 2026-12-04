@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { clockLine, draftedKids, draftedLine, picksToggle, poolPick } from './draft-board.js'
+import { DRAFTED_STATS, clockLine, draftedKids, draftedLine, picksToggle, poolPick, turnAnnounceKey } from './draft-board.js'
 
 const KID = {
   id: 'kid-1',
@@ -37,6 +37,17 @@ test('pick is enabled only on your turn, and a pick in progress says so', () => 
   assert.deepEqual(poolPick({ myTurn: true, busy: false }), { enabled: true, reason: '' })
   assert.deepEqual(poolPick({ myTurn: true, busy: true }), { enabled: false, reason: 'THAT PICK IS IN PROGRESS' })
   assert.deepEqual(poolPick({ myTurn: false, busy: false }), { enabled: false, reason: '' })
+})
+
+test('a drafted grid uses the short stat labels', () => {
+  assert.deepEqual(DRAFTED_STATS.map((row) => row[1]), ['CON', 'POW', 'EYE', 'SPD', 'GLV', 'ARM', 'STA'])
+})
+
+test('your turn pops again for the next pick in a row', () => {
+  assert.equal(turnAnnounceKey(3, 'west', 'west'), '3')
+  assert.equal(turnAnnounceKey(4, 'west', 'west'), '4')
+  assert.equal(turnAnnounceKey(4, 'west', 'east'), '')
+  assert.notEqual(turnAnnounceKey(3, 'west', 'west'), turnAnnounceKey(4, 'west', 'west'))
 })
 
 test('the clock names your pick, and the order toggle says more picks', () => {

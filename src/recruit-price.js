@@ -92,6 +92,16 @@ export function raiseLabel(caps) {
   return `RAISE ${n} BC AND LOSE 1 REP`
 }
 
+export function bidSteps(high) {
+  const standing = Number(high)
+  const base = Number.isInteger(standing) && standing > 0 ? standing : 0
+  return [1, 2, 3].map((step) => ({
+    step,
+    bottlecaps: base + step,
+    label: base > 0 ? raiseLabel(step) : bidLabel({ bottlecaps: step }),
+  }))
+}
+
 export function raiseCost(due, standing, leader) {
   if (!due) return null
   const rep = Number(due.reputation)

@@ -3,9 +3,10 @@ import { contentSkeleton } from '../skeleton.js'
 import { fetchHeld } from '../held-purse.js'
 import { draftIsActive } from '../menu.js'
 import { statChip } from '../stat-color.js'
-import { clockLine, draftedKids, draftedLine, picksToggle, poolPick } from '../draft-board.js'
+import { DRAFTED_STATS, clockLine, draftedKids, draftedLine, picksToggle, poolPick, turnAnnounceKey } from '../draft-board.js'
 import { nameClass, perkHelp, perkLine } from '../home-perk.js'
-import { closePopup, popupKind } from '../popup.js'
+import { closePopup, mountPopup, popupKind } from '../popup.js'
+import { countdownFromStamp, stampTurn } from '../turn-clock.js'
 import { KID_STATS, kidNameButton, markSeenCard, showKidPopup } from '../kid-details.js'
 import { sortedByStat, statSortRow } from '../stat-sort.js'
 
@@ -25,8 +26,11 @@ function counted(value, one, many) {
 }
 
 let room = null
+let draftTick = null
 
 export function closeDraft() {
+  if (draftTick) clearInterval(draftTick)
+  draftTick = null
   if (!room) return
   const current = room
   room = null
@@ -57,7 +61,10 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
     seenId: '',
     games: [],
     gamesFailed: false,
+    clocks: [],
+    pendingTurn: '',
   }
+  let announced = ''
 
   function teamName(id) {
     return state.teams.find((team) => team.id === id)?.name || 'TEAM'
@@ -116,9 +123,81 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
     }
     if (state.error) box.append(el('p', 'alert', state.error))
     prompt.append(box)
+    if (clock && mine && mine.id === clock) {
+      const due = (state.clocks || []).find((row) => row.kind === 'draft' && row.team_id === mine.id)
+      if (due) box.append(turnStamp(due))
+    }
     if (clock && order.length) prompt.append(orderMore(order, pickIndex))
     if (state.draft) prompt.append(board(order, clock))
     presentKid()
+    announceTurn()
+    armDraftTick()
+  }
+
+  function turnStamp(clock) {
+    const line = el('p', 'turn-left', '')
+    stampTurn(line, state.season, clock.due_at)
+    return line
+  }
+
+  function armDraftTick() {
+    if (draftTick) clearInterval(draftTick)
+    draftTick = setInterval(() => {
+      if (!prompt.isConnected || prompt.dataset.paint !== token) {
+        clearInterval(draftTick)
+        draftTick = null
+        return
+      }
+      const now = new Date()
+      for (const node of prompt.querySelectorAll('.turn-left')) {
+        const next = countdownFromStamp(node, now)
+        if (next) node.textContent = next
+      }
+    }, 1000)
+  }
+
+  function announcedPick() {
+    if (announced) return announced
+    try {
+      return sessionStorage.getItem(`nine-turn:${seasonId}`) || ''
+    } catch {
+      return ''
+    }
+  }
+
+  function rememberPick(key) {
+    announced = key
+    try {
+      sessionStorage.setItem(`nine-turn:${seasonId}`, key)
+    } catch {
+      // A private window still shows the popup once for this visit.
+    }
+  }
+
+  function announceTurn() {
+    const order = Array.isArray(state.draft?.order) ? state.draft.order : []
+    const pickIndex = Number(state.draft?.pick_index)
+    const clock = Number.isInteger(pickIndex) ? order[pickIndex] : undefined
+    const mine = state.teams.find((team) => team.coach_id === state.userId)
+    const key = turnAnnounceKey(pickIndex, mine?.id, clock)
+    if (!key) {
+      state.pendingTurn = ''
+      if (popupKind() === 'turn') closePopup()
+      return
+    }
+    if (announcedPick() === key) return
+    if (popupKind() === 'kid' || state.detailId) {
+      state.pendingTurn = key
+      return
+    }
+    state.pendingTurn = ''
+    rememberPick(key)
+    mountPopup(prompt, {
+      kind: 'turn',
+      title: 'YOUR TURN',
+      note: 'PICK A KID',
+      actions: [{ label: 'OK', onClick() { closePopup() } }],
+    })
   }
 
   function kidLabel(kid) {
@@ -143,7 +222,10 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
       homeHelp: Boolean(perkLine(kid.home_perk)),
       games: state.games,
       gamesFailed: state.gamesFailed,
-      onClose() { state.detailId = '' },
+      onClose() {
+        state.detailId = ''
+        announceTurn()
+      },
     })
   }
 
@@ -217,7 +299,11 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
       if (open) {
         const shown = draftedKids(drafted, true)
         if (!shown.length) card.append(el('p', '', 'NO KIDS YET'))
-        else for (const kid of shown) card.append(draftedKid(kid))
+        else {
+          const grid = el('div', 'drafted-grid')
+          for (const kid of shown) grid.append(draftedKid(kid))
+          card.append(grid)
+        }
       }
       roster.append(card)
     }
@@ -252,8 +338,8 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
   function draftedKid(kid) {
     const row = el('div', 'drafted-kid')
     row.append(el('span', nameClass(kid.home_perk), kid.name))
-    const stats = el('span', 'kid-stats')
-    for (const [stat, label] of KID_STATS) stats.append(statChip(label, kid.stats?.[stat]))
+    const stats = el('span', 'drafted-stats')
+    for (const [stat, label] of DRAFTED_STATS) stats.append(statChip(label, kid.stats?.[stat]))
     row.append(stats)
     return row
   }
@@ -311,14 +397,29 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
     await load()
   }
 
+  async function seasonDraftRow() {
+    const columns = 'id, name, status, roster_cap, interaction_any_time, window_start_minute, window_end_minute, interaction_timezone, turn_hours'
+    const full = await supabase.from('seasons').select(columns).eq('id', seasonId).maybeSingle()
+    if (!full.error) return full
+    if (/interaction_any_time|window_start_minute|window_end_minute|interaction_timezone|turn_hours/i.test(full.error.message || '')) {
+      return supabase.from('seasons').select('id, name, status, roster_cap').eq('id', seasonId).maybeSingle()
+    }
+    return full
+  }
+
   async function load() {
-    const [session, season, teams, draft, kids, games] = await Promise.all([
-      supabase.auth.getSession(),
-      supabase
-        .from('seasons')
-        .select('id, name, status, roster_cap')
-        .eq('id', seasonId)
-        .maybeSingle(),
+    const session = await supabase.auth.getSession()
+    if (prompt.dataset.paint !== token) return
+    if (session.data.session) {
+      try {
+        await supabase.rpc('settle_due_turns')
+      } catch {
+        // A missing clock settles on the next visit.
+      }
+    }
+    if (prompt.dataset.paint !== token) return
+    const [season, teams, draft, kids, games, clocks] = await Promise.all([
+      seasonDraftRow(),
       supabase
         .from('teams')
         .select('id, name, coach_id, bottlecaps, reputation')
@@ -340,10 +441,15 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
         .from('games')
         .select('id, result')
         .eq('season_id', seasonId),
+      supabase
+        .from('turn_clocks')
+        .select('id, kind, subject_id, team_id, due_at')
+        .eq('season_id', seasonId),
     ])
     if (prompt.dataset.paint !== token) return
     state.gamesFailed = Boolean(games.error)
     state.games = games.error ? [] : (games.data || [])
+    state.clocks = clocks.error ? [] : (clocks.data || [])
     const failed = season.error || teams.error || draft.error || kids.error
     if (failed) {
       state.error = (failed.message || 'THE DRAFT DID NOT LOAD.').toUpperCase()

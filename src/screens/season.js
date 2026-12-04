@@ -18,7 +18,8 @@ import { bindChanges, seasonPendingChanges, seasonReadyChanges } from '../live.j
 import { openChores } from '../chores.js'
 import { filledNine, filledOrder } from '../nine.js'
 import { WHY, deleteReason, scrimmageReason } from '../why.js'
-import { bidLabel, chosenBid, raiseLabel, recruitPrice } from '../recruit-price.js'
+import { bidSteps, recruitPrice } from '../recruit-price.js'
+import { countdownFromStamp, stampTurn, turnHoursLabel, windowFace } from '../turn-clock.js'
 import { coachesWaiting, compareRecruits, highBidNote, leaveLabel, tryoutWaitLine } from '../recruit-board.js'
 import { heldPurse } from '../held-purse.js'
 import { placeLine, rewardLine, rewardVersions, rewardsReady, sideOf } from '../game-purse.js'
@@ -45,9 +46,11 @@ function draftComplete(season, draft) {
   return season?.status === 'drafting' && draftIsComplete(draft)
 }
 
-const SEASON_COLUMNS = 'id, name, commissioner_id, status, official_weekdays, practice_every_days, weeks, draft_rounds, roster_cap, dev_mode'
+const SEASON_COLUMNS = 'id, name, commissioner_id, status, official_weekdays, practice_every_days, weeks, draft_rounds, roster_cap, dev_mode, interaction_any_time, window_start_minute, window_end_minute, interaction_timezone, turn_hours'
+const SEASON_COLUMNS_PLAIN = 'id, name, commissioner_id, status, official_weekdays, practice_every_days, weeks, draft_rounds, roster_cap, dev_mode, start_error'
 
 let seasonRoom = null
+let seasonTick = null
 let seasonPendingRoom = null
 
 export function closeSeason() {
@@ -56,6 +59,8 @@ export function closeSeason() {
   }
   seasonRoom = null
   seasonPendingRoom = null
+  if (seasonTick) clearInterval(seasonTick)
+  seasonTick = null
 }
 
 function statusLabel(season, draft) {
@@ -154,6 +159,8 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     deleteError: '',
     detailId: '',
     confirmTryout: '',
+    clocks: [],
+    clocksFailed: false,
     seenId: '',
     recruitSort: '',
     gamesView: 'all',
@@ -235,6 +242,8 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         if (setup) box.append(setup)
       }
       else if (!shown.outside) {
+        const turns = turnBlock()
+        if (turns) box.append(turns)
         const chores = choreBlock()
         if (chores) box.append(chores)
         const bids = bidBlock()
@@ -269,6 +278,93 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     if (deleting) deletePopup(season)
     else if (state.confirmTryout) tryoutPopup()
     else if (visible !== 'draft') presentKid()
+    if (visible !== 'draft' && popupKind() === 'turn') closePopup()
+    armTurnTick()
+  }
+
+  function armTurnTick() {
+    if (seasonTick) clearInterval(seasonTick)
+    seasonTick = setInterval(() => {
+      if (!host.isConnected || host.dataset.paint !== token) {
+        clearInterval(seasonTick)
+        seasonTick = null
+        return
+      }
+      const now = new Date()
+      for (const node of host.querySelectorAll('.turn-left')) {
+        const next = countdownFromStamp(node, now)
+        if (next) node.textContent = next
+      }
+    }, 1000)
+  }
+
+  function myClock(kind, subjectId) {
+    const team = myTeam()
+    if (!team || state.clocksFailed) return null
+    return (state.clocks || []).find((clock) => {
+      if (clock.kind !== kind || clock.team_id !== team.id) return false
+      if (subjectId == null) return true
+      return clock.subject_id === subjectId
+    }) || null
+  }
+
+  function turnLine(clock) {
+    const line = el('p', 'turn-left', '')
+    stampTurn(line, state.season, clock.due_at)
+    return line
+  }
+
+  function turnBlock() {
+    if (state.clocksFailed || state.season?.status !== 'active') return null
+    const team = myTeam()
+    if (!team) return null
+    const order = ['draft', 'bid', 'tryout', 'lock']
+    const mine = (state.clocks || []).filter((clock) => clock.team_id === team.id)
+    mine.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || String(a.due_at).localeCompare(String(b.due_at)))
+    if (!mine.length) return null
+    const wrap = el('div', 'played-list')
+    wrap.append(el('p', 'section', 'YOUR TURN'))
+    for (const clock of mine) wrap.append(turnCard(clock))
+    return wrap
+  }
+
+  function turnTitle(clock) {
+    if (clock.kind === 'draft') return 'MAKE YOUR PICK'
+    if (clock.kind === 'lock') {
+      const game = (state.games || []).find((item) => item.id === clock.subject_id)
+      const foe = game
+        ? sideName(game, game.home_team_id === clock.team_id ? 'away' : 'home')
+        : null
+      return `LOCK · VS ${foe?.name || 'TEAM'}`
+    }
+    const kidId = clock.kind === 'bid'
+      ? (state.bids || []).find((bid) => bid.id === clock.subject_id)?.player_id
+      : clock.subject_id
+    const kid = (state.kids || []).find((item) => item.id === kidId)
+    const name = kid ? kidName(kid) : 'KID'
+    if (clock.kind === 'tryout') return `TRYOUT · ${name}`
+    return `BID · ${name}`
+  }
+
+  function turnCard(clock) {
+    const open = () => {
+      if (clock.kind === 'draft') {
+        state.section = 'draft'
+        paint()
+        return
+      }
+      if (clock.kind === 'lock') {
+        onOpenGame?.(clock.subject_id)
+        return
+      }
+      state.section = 'recruiting'
+      paint()
+    }
+    const card = linkCard('', open)
+    const head = el('div', 'card-head')
+    head.append(el('span', 'card-title', turnTitle(clock)), cardAction('OPEN', open))
+    card.append(head, turnLine(clock))
+    return card
   }
 
   function tryoutPopup() {
@@ -332,6 +428,12 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       fact('DRAFT', roundsValue(season.draft_rounds)),
       fact('COMMISSIONER', commissionerName(season)),
     )
+    if (season.turn_hours != null) {
+      const face = windowFace(season)
+      if (face) facts.append(fact('PLAY WINDOW', face))
+      const hours = turnHoursLabel(Number(season.turn_hours))
+      if (hours) facts.append(fact('TURN', hours))
+    }
     card.append(
       el('p', 'season-status', statusLabel(season, state.draftFailed ? null : state.draft)),
       facts,
@@ -398,6 +500,10 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     if (actions.childNodes.length) head.append(actions)
     card.append(head)
     if (row.note) card.append(el('p', '', row.note))
+    if (row.id === 'pick') {
+      const clock = myClock('draft')
+      if (clock) card.append(turnLine(clock))
+    }
     if (naming) {
       const name = document.createElement('input')
       name.name = 'team-name'
@@ -587,6 +693,8 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const foe = game.opponent || 'TEAM'
     head.append(el('span', 'card-title', `NEXT GAME VS ${foe}`), cardAction('OPEN', open))
     card.append(head, el('p', 'game-date', clockLabel(when)))
+    const clock = myClock('lock', game.id)
+    if (clock) card.append(turnLine(clock))
     card.append(...stakeNodes(game))
     const words = deskForecast(game)
     if (words) card.append(el('p', 'game-forecast', words))
@@ -1046,38 +1154,34 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     if (rosterFull()) return 'RELEASE SOMEONE FIRST'
     if (kid.offer === 'tryout') return ''
     const team = myTeam()
-    const price = coachPrice(kid)
-    if (!price || !team) return 'THE PRICE DID NOT LOAD'
+    if (!coachPrice(kid) || !team) return 'THE PRICE DID NOT LOAD'
     const bid = openBid(kid)
     if (offerFor(bid, team.id)) return ''
-    const standing = bid ? Math.max(1, Number(bid.bottlecap_bid) || 1) : 1
-    const picked = chosenBid(state.bidAmounts[`enter:${kid.id}`] ?? standing) || standing
-    const need = bid ? Math.max(standing, picked) : picked
-    if (!canPay(team, bidPurse(price, need))) return 'CANNOT AFFORD THIS KID'
+    const smallest = bidSteps(bid ? Number(bid.bottlecap_bid) : 0)[0]
+    if (Number(team.reputation) < 1) return 'CANNOT PAY THE REPUTATION'
+    if (Number(team.bottlecaps) < smallest.bottlecaps) return 'CANNOT PAY THE BOTTLECAPS'
     return ''
   }
 
-  function bidField(key, fallback) {
-    const input = document.createElement('input')
-    input.className = 'bid-amount'
-    input.type = 'number'
-    input.min = '1'
-    input.step = '1'
-    input.inputMode = 'numeric'
-    input.setAttribute('aria-label', 'BOTTLECAPS')
-    const stored = state.bidAmounts[key]
-    input.value = stored == null || stored === '' ? String(fallback) : stored
-    input.addEventListener('click', (event) => event.stopPropagation())
-    input.addEventListener('keydown', (event) => event.stopPropagation())
-    return input
-  }
-
-  function watchBid(input, key, sync) {
-    input.addEventListener('input', () => {
-      state.bidAmounts[key] = input.value
-      sync()
-    })
-    sync()
+  function bidStepsRow(kid, high, kind) {
+    const row = el('div', 'bid-steps')
+    const team = myTeam()
+    const steps = bidSteps(high)
+    const shared = []
+    if (state.bidBusy) shared.push('THAT BID IS IN PROGRESS')
+    else if (rosterFull()) shared.push('RELEASE SOMEONE FIRST')
+    else if (!coachPrice(kid)) shared.push('THE PRICE DID NOT LOAD')
+    else if (Number(team?.reputation) < 1) shared.push('CANNOT PAY THE REPUTATION')
+    let open = false
+    for (const step of steps) {
+      const amount = kind === 'raise' ? step.step : step.bottlecaps
+      const button = bidButton(step.label, () => onBid(kind, kid.id, amount))
+      const broke = shared[0] || (Number(team?.bottlecaps) < step.bottlecaps ? 'CANNOT PAY THE BOTTLECAPS' : '')
+      button.disabled = Boolean(broke)
+      if (!broke) open = true
+      row.append(button)
+    }
+    return { row, why: open ? '' : (shared[0] || 'CANNOT PAY THE BOTTLECAPS') }
   }
 
   function bidBlock() {
@@ -1146,37 +1250,14 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       card.append(el('p', 'card-wait', note))
       return card
     }
-    const standing = Math.max(1, Number(bid.bottlecap_bid) || 1)
-    const key = `raise:${kid.id}`
-    const input = bidField(key, 1)
-    const raise = bidButton('RAISE BC AND LOSE 1 REP', () => {
-      const amount = chosenBid(input.value)
-      if (amount == null) return
-      onBid('raise', kid.id, amount)
-    })
-    const why = el('p', 'why', '')
-    watchBid(input, key, () => {
-      const amount = chosenBid(input.value)
-      const need = standing + (amount || 0)
-      const reasons = []
-      if (!coachPrice(kid)) reasons.push('THE PRICE DID NOT LOAD')
-      else if (state.bidBusy) reasons.push('THAT BID IS IN PROGRESS')
-      else if (rosterFull()) reasons.push('RELEASE SOMEONE FIRST')
-      else if (amount == null) reasons.push('BID AT LEAST 1 BC')
-      else if (Number(team?.reputation) < 1) reasons.push('CANNOT PAY THE REPUTATION')
-      else if (Number(team?.bottlecaps) < need) reasons.push('CANNOT PAY THE BOTTLECAPS')
-      raise.textContent = amount == null ? 'RAISE BC AND LOSE 1 REP' : raiseLabel(amount)
-      raise.disabled = reasons.length > 0
-      why.textContent = reasons[0] || ''
-    })
-    const actions = el('div', 'card-actions')
-    actions.append(input, raise)
-    head.append(actions)
-    card.append(head, el('p', '', highBidLine(bid)))
+    const steps = bidStepsRow(kid, Number(bid.bottlecap_bid) || 0, 'raise')
+    card.append(head, el('p', '', highBidLine(bid)), steps.row)
+    const clock = myClock('bid', bid.id)
+    if (clock) card.append(turnLine(clock))
     card.append(el('p', '', 'BIDDING TOO MUCH HURTS YOUR REPUTATION.'))
     if (!coachPrice(kid)) card.append(el('p', 'alert', 'THE PRICE DID NOT LOAD'))
     if (state.bidError && state.bidKid === kid.id) card.append(el('p', 'alert', state.bidError))
-    card.append(why)
+    if (steps.why) card.append(el('p', 'why', steps.why))
     return card
   }
 
@@ -1226,6 +1307,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const joined = offerFor(bid, team?.id)
     const leading = Boolean(bid && team && bid.high_team_id === team.id)
     const why = el('p', 'why', '')
+    let steps = null
     if (kid.offer && team && !passed) {
       if (kid.offer === 'tryout' && !offered) {
         const closed = recruitReason(kid)
@@ -1240,32 +1322,10 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         actions.append(button, pass)
         why.textContent = closed || ''
       } else if (kid.offer !== 'tryout') {
-        const standing = bid ? Math.max(1, Number(bid.bottlecap_bid) || 1) : 1
         const leave = leaveLabel({ inBid: Boolean(joined) || leading, leading })
         if (!joined && !leading) {
-          const key = `enter:${kid.id}`
-          const input = bidField(key, standing)
-          const button = bidButton('BID', () => {
-            const amount = chosenBid(input.value)
-            if (amount == null || amount < standing) return
-            onBid('enter', kid.id, amount)
-          })
-          watchBid(input, key, () => {
-            const amount = chosenBid(input.value)
-            const need = amount == null ? standing : Math.max(standing, amount)
-            const reasons = []
-            if (state.bidBusy) reasons.push('THAT BID IS IN PROGRESS')
-            else if (rosterFull()) reasons.push('RELEASE SOMEONE FIRST')
-            else if (!coachPrice(kid)) reasons.push('THE PRICE DID NOT LOAD')
-            else if (amount == null) reasons.push('BID AT LEAST 1 BC')
-            else if (amount < standing) reasons.push('BID AT LEAST THE HIGH BID')
-            else if (Number(team.reputation) < 1) reasons.push('CANNOT PAY THE REPUTATION')
-            else if (Number(team.bottlecaps) < need) reasons.push('CANNOT PAY THE BOTTLECAPS')
-            button.textContent = amount != null && amount >= standing ? bidLabel({ bottlecaps: amount }) : 'BID'
-            button.disabled = reasons.length > 0
-            why.textContent = reasons[0] || ''
-          })
-          actions.append(input, button)
+          steps = bidStepsRow(kid, bid ? Number(bid.bottlecap_bid) || 0 : 0, 'enter')
+          why.textContent = steps.why
         } else if (joined && state.bidBusy) {
           why.textContent = 'THAT BID IS IN PROGRESS'
         }
@@ -1278,11 +1338,14 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     }
     if (actions.childNodes.length) head.append(actions)
     card.append(head)
+    if (steps) card.append(steps.row)
     if (kid.flavor) card.append(el('span', '', kid.flavor))
     const brought = perkLine(kid.home_perk)
     if (brought) card.append(el('span', '', brought))
     if (!passed && kid.offer === 'tryout' && !offered) {
       card.append(el('p', '', 'THE LOWEST REPUTATION TEAM THAT WANTS THIS KID GETS THE TRYOUT. IF THAT TEAM DOES NOT WIN THE KID\'S FIRST OFFICIAL GAME, THE KID IS BACK UP FOR BID.'))
+      const clock = myClock('tryout', kid.id)
+      if (clock) card.append(turnLine(clock))
     } else if (!passed && kid.offer && kid.offer !== 'tryout') {
       if (state.bidsFailed) card.append(el('p', 'alert', 'THE BIDS DID NOT LOAD'))
       else if (state.strengthFailed || !coachPrice(kid)) card.append(el('p', 'alert', 'THE PRICE DID NOT LOAD'))
@@ -1298,7 +1361,10 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         ? el('p', 'alert', 'THE BIDS DID NOT LOAD')
         : el('p', 'card-wait', tryoutWaitLine(coachesLeft(kid))))
     } else if (bid && kid.offer && kid.offer !== 'tryout') {
-      card.append(el('p', 'card-wait', 'BIDDING IS IN PROGRESS'))
+      card.append(el('p', '', highBidLine(bid)))
+      card.append(el('p', 'card-wait', leading ? 'YOU HAVE THE HIGH BID' : 'BIDDING IS IN PROGRESS'))
+      const clock = myClock('bid', bid.id)
+      if (clock) card.append(turnLine(clock))
     }
     return card
   }
@@ -1465,19 +1531,23 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
   }
 
   async function seasonRow() {
-    const embedded = `${SEASON_COLUMNS}, start_error, commissioner:profiles!seasons_commissioner_id_fkey(coach_name)`
-    const withEmbed = await supabase.from('seasons').select(embedded).eq('id', seasonId).maybeSingle()
-    if (!withEmbed.error) return withEmbed
-    const message = withEmbed.error.message || ''
-    if (/commissioner|profiles|start_error|dev_mode/i.test(message)) {
-      const plain = await supabase.from('seasons').select(`${SEASON_COLUMNS}, start_error`).eq('id', seasonId).maybeSingle()
-      if (!plain.error) return plain
-      if (/start_error|dev_mode/i.test(plain.error.message || '')) {
+    const embed = 'commissioner:profiles!seasons_commissioner_id_fkey(coach_name)'
+    const full = await supabase.from('seasons').select(`${SEASON_COLUMNS}, start_error, ${embed}`).eq('id', seasonId).maybeSingle()
+    if (!full.error) return full
+    const message = full.error.message || ''
+    const droppedWindow = /interaction_any_time|window_start_minute|window_end_minute|interaction_timezone|turn_hours/i.test(message)
+    const columns = droppedWindow ? SEASON_COLUMNS_PLAIN : `${SEASON_COLUMNS}, start_error`
+    if (droppedWindow || /commissioner|profiles|start_error|dev_mode/i.test(message)) {
+      const named = await supabase.from('seasons').select(`${columns}, ${embed}`).eq('id', seasonId).maybeSingle()
+      if (!named.error) return named
+      const bare = await supabase.from('seasons').select(columns).eq('id', seasonId).maybeSingle()
+      if (!bare.error || droppedWindow) return bare
+      if (/start_error|dev_mode/i.test(bare.error.message || '')) {
         return supabase.from('seasons').select('id, name, commissioner_id, status, official_weekdays, practice_every_days, weeks, draft_rounds, roster_cap, start_error').eq('id', seasonId).maybeSingle()
       }
-      return plain
+      return bare
     }
-    return withEmbed
+    return full
   }
 
   async function maybeStartSeason() {
@@ -1562,8 +1632,17 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
 
   async function load() {
     const mine = ++pull
-    const [session, season, teams, kids, draft, games, standings, lineup, locks, bids, offers, passes] = await Promise.all([
-      supabase.auth.getSession(),
+    const session = await supabase.auth.getSession()
+    if (mine !== pull || host.dataset.paint !== token || !host.isConnected) return
+    if (session.data.session) {
+      try {
+        await supabase.rpc('settle_due_turns')
+      } catch {
+        // A missing clock settles on the next visit.
+      }
+    }
+    if (mine !== pull || host.dataset.paint !== token || !host.isConnected) return
+    const [season, teams, kids, draft, games, standings, lineup, locks, bids, offers, passes, clocks] = await Promise.all([
       seasonRow(),
       supabase
         .from('teams')
@@ -1606,9 +1685,15 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         .from('recruit_passes')
         .select('id, player_id, season_id, team_id, choice')
         .eq('season_id', seasonId),
+      supabase
+        .from('turn_clocks')
+        .select('id, kind, subject_id, team_id, turn_key, due_at')
+        .eq('season_id', seasonId),
     ])
     if (mine !== pull || host.dataset.paint !== token || !host.isConnected) return
     state.userId = session.data.session?.user?.id ?? ''
+    state.clocksFailed = Boolean(clocks.error)
+    state.clocks = clocks.error ? [] : (clocks.data || [])
     state.kids = null
     state.lineupFailed = false
     state.lineup = []
@@ -1639,6 +1724,8 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       state.offers = []
       state.passes = []
       state.bidsFailed = false
+      state.clocks = []
+      state.clocksFailed = false
     } else if (!season.data) {
       state.missing = true
       state.season = null
@@ -1653,6 +1740,8 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       state.offers = []
       state.passes = []
       state.bidsFailed = false
+      state.clocks = []
+      state.clocksFailed = false
     } else {
       state.missing = false
       state.season = season.data

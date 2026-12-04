@@ -1,5 +1,15 @@
 const STAT_KEYS = ['contact', 'power', 'eye', 'speed', 'glove', 'arm', 'stamina']
 
+export const DRAFTED_STATS = [
+  ['contact', 'CON'],
+  ['power', 'POW'],
+  ['eye', 'EYE'],
+  ['speed', 'SPD'],
+  ['glove', 'GLV'],
+  ['arm', 'ARM'],
+  ['stamina', 'STA'],
+]
+
 export function draftedLine(count, rounds) {
   const kids = Number(count)
   const total = Number(rounds)
@@ -29,4 +39,11 @@ export function clockLine(name, mine) {
 
 export function picksToggle(open) {
   return open ? 'LESS PICKS...' : 'MORE PICKS...'
+}
+
+export function turnAnnounceKey(pickIndex, teamId, clockTeam) {
+  if (!teamId || clockTeam !== teamId) return ''
+  const index = Number(pickIndex)
+  if (!Number.isInteger(index) || index < 0) return ''
+  return String(index)
 }
