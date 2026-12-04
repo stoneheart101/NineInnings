@@ -41,6 +41,21 @@ export function placeLine(homeName, mineIsHome) {
   return `AT ${name}`
 }
 
+export function scheduleWinLine(side, purse) {
+  const who = side === 'away' ? 'AWAY' : 'HOME'
+  const rep = Number(purse?.reputation)
+  const caps = Number(purse?.bottlecaps)
+  if (!Number.isInteger(rep) || !Number.isInteger(caps) || rep < 0 || caps < 0) return ''
+  return `${who} WIN ${rep} REP · ${caps} BC`
+}
+
+export function scheduleWinLines(rewards) {
+  const home = scheduleWinLine('home', rewards?.home_win)
+  const away = scheduleWinLine('away', rewards?.away_win)
+  if (!home || !away) return []
+  return [home, away]
+}
+
 export function rewardLine(rewards, side) {
   const loss = purseText(rewards?.loss)
   const tie = purseText(rewards?.tie)

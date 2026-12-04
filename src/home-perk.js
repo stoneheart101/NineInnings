@@ -81,8 +81,23 @@ export function perkHelp(id) {
   return perk ? perk.blurb : ''
 }
 
-export function nameClass(id, base = 'season-name') {
-  return perkLine(id) ? `${base} home-help` : base
+export const HOME_STAR = '★'
+
+export function homeStar() {
+  const star = document.createElement('span')
+  star.className = 'home-star'
+  star.setAttribute('aria-hidden', 'true')
+  star.textContent = HOME_STAR
+  return star
+}
+
+export function withHomeStar(node, perkId) {
+  if (node && perkLine(perkId)) node.append(homeStar())
+  return node
+}
+
+export function nameClass(_id, base = 'season-name') {
+  return base
 }
 
 export function homeFieldNames(ids) {

@@ -1,13 +1,13 @@
 import { supabase } from '../supabase.js'
 import { contentSkeleton } from '../skeleton.js'
 import { fetchHeld } from '../held-purse.js'
-import { statChip } from '../stat-color.js'
+import { kidStatGrid } from '../stat-color.js'
 import { closePopup, mountPopup, popupKind } from '../popup.js'
 import { WHY } from '../why.js'
 import { hideToast, showToast } from '../toast.js'
 import { teamTabRow } from '../team-tabs.js'
-import { nameClass, perkHelp, perkLine } from '../home-perk.js'
-import { KID_STATS, kidNameButton, markSeenCard, showKidPopup } from '../kid-details.js'
+import { nameClass, perkHelp, perkLine, withHomeStar } from '../home-perk.js'
+import { kidNameButton, markSeenCard, showKidPopup } from '../kid-details.js'
 import { sortedByStat, statSortRow } from '../stat-sort.js'
 import { choiceLabel } from '../lineup-pick.js'
 
@@ -236,12 +236,12 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
     if (state.seenId === kid.id) card.classList.add('seen')
     const head = el('div', 'card-head')
     const title = el('span', 'kid-title')
-    title.append(kidNameButton(kidLabel(kid), nameClass(kid.home_perk), () => {
+    title.append(withHomeStar(kidNameButton(kidLabel(kid), nameClass(kid.home_perk), () => {
       state.seenId = kid.id
       state.detailId = kid.id
       markSeenCard(prompt, card)
       presentKid()
-    }))
+    }), kid.home_perk))
     if (kid.tryout_status === 'playing') title.append(el('span', 'tryout-mark', 'TRYOUT'))
     head.append(title)
     if (state.kids.length > 9) {
@@ -258,7 +258,7 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
       actions.append(release)
       head.append(actions)
     }
-    card.append(head)
+    card.append(head, kidStatGrid(kid.base_stats))
     if (kid.flavor) card.append(el('span', '', kid.flavor))
     const brought = perkLine(kid.home_perk)
     if (brought) card.append(el('span', '', brought))
@@ -266,9 +266,6 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
       card.append(el('p', '', 'IF THE FIRST OFFICIAL GAME IS NOT A WIN, THIS KID IS BACK UP FOR BID.'))
     }
     if (kid.penalty_until_game_id) card.append(el('p', '', 'PLAYING FLAT'))
-    const stats = el('span', 'kid-stats')
-    for (const [stat, label] of KID_STATS) stats.append(statChip(label, kid.base_stats?.[stat]))
-    card.append(stats)
     card.append(pickers(kid))
     if (state.lineupError && state.lineupKid === kid.id) {
       card.append(el('p', 'alert', state.lineupError))

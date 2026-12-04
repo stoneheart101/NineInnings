@@ -1,3 +1,4 @@
+import { homeStar } from './home-perk.js'
 import { closePopup, mountPopup, popupKind, replacePopupBody } from './popup.js'
 import { statColor } from './stat-color.js'
 
@@ -217,7 +218,9 @@ export function kidNameButton(name, className, onOpen) {
 function markKidTitle(homeHelp) {
   const heading = document.querySelector('.popup.card .card-title')
   if (!heading) return
-  heading.classList.toggle('home-help', Boolean(homeHelp))
+  heading.classList.remove('home-help')
+  heading.querySelectorAll('.home-star').forEach((node) => node.remove())
+  if (homeHelp) heading.append(homeStar())
 }
 
 export function showKidPopup({ id, name, stats, sex, perk, help, homeHelp, position, games, gamesFailed, onClose }) {

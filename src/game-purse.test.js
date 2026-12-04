@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { placeLine, purseText, rewardLine, rewardVersions, rewardsReady, sideOf } from './game-purse.js'
+import { placeLine, purseText, rewardLine, rewardVersions, rewardsReady, scheduleWinLines, sideOf } from './game-purse.js'
 
 const purse = {
   home_win: { reputation: 2, bottlecaps: 10 },
@@ -57,4 +57,20 @@ test('a game this coach is not in shows both wins', () => {
     'HOME WIN 2 REP · 10 BC · AWAY WIN 4 REP · 6 BC · LOSS NOTHING · TIE NOTHING',
   )
   assert.equal(rewardLine(null, 'home'), 'THE REWARD DID NOT LOAD')
+})
+
+test('a schedule card names both wins at the bottom as rep and bottlecaps', () => {
+  assert.deepEqual(scheduleWinLines(purse), [
+    'HOME WIN 2 REP · 10 BC',
+    'AWAY WIN 4 REP · 6 BC',
+  ])
+  assert.deepEqual(scheduleWinLines({
+    home_win: { reputation: 0, bottlecaps: 3 },
+    away_win: { reputation: 1, bottlecaps: 0 },
+  }), [
+    'HOME WIN 0 REP · 3 BC',
+    'AWAY WIN 1 REP · 0 BC',
+  ])
+  assert.deepEqual(scheduleWinLines(null), [])
+  assert.deepEqual(scheduleWinLines({ home_win: purse.home_win }), [])
 })

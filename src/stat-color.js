@@ -1,3 +1,5 @@
+import { DRAFTED_STATS } from './draft-board.js'
+
 const STOPS = [
   [21, [214, 69, 69]],
   [41, [224, 122, 34]],
@@ -21,7 +23,9 @@ export function statColor(value) {
 export function statChip(label, value) {
   const chip = document.createElement('span')
   chip.className = 'kid-stat'
-  chip.append(document.createTextNode(`${label} `))
+  const name = document.createElement('span')
+  name.className = 'stat-label'
+  name.textContent = label
   const num = document.createElement('span')
   num.className = 'stat-num'
   if (Number.isInteger(value)) {
@@ -30,6 +34,13 @@ export function statChip(label, value) {
   } else {
     num.textContent = '-'
   }
-  chip.append(num)
+  chip.append(name, num)
   return chip
+}
+
+export function kidStatGrid(stats) {
+  const node = document.createElement('div')
+  node.className = 'kid-stats'
+  for (const [stat, label] of DRAFTED_STATS) node.append(statChip(label, stats?.[stat]))
+  return node
 }

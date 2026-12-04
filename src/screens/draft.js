@@ -2,12 +2,12 @@ import { supabase } from '../supabase.js'
 import { contentSkeleton } from '../skeleton.js'
 import { fetchHeld } from '../held-purse.js'
 import { draftIsActive } from '../menu.js'
-import { statChip } from '../stat-color.js'
-import { DRAFTED_STATS, clockLine, draftedKids, draftedLine, picksToggle, poolPick, turnAnnounceKey } from '../draft-board.js'
-import { nameClass, perkHelp, perkLine } from '../home-perk.js'
+import { kidStatGrid } from '../stat-color.js'
+import { clockLine, draftedKids, draftedLine, picksToggle, poolPick, turnAnnounceKey } from '../draft-board.js'
+import { nameClass, perkHelp, perkLine, withHomeStar } from '../home-perk.js'
 import { closePopup, mountPopup, popupKind } from '../popup.js'
 import { countdownFromStamp, stampTurn } from '../turn-clock.js'
-import { KID_STATS, kidNameButton, markSeenCard, showKidPopup } from '../kid-details.js'
+import { kidNameButton, markSeenCard, showKidPopup } from '../kid-details.js'
 import { sortedByStat, statSortRow } from '../stat-sort.js'
 
 function el(tag, className, text) {
@@ -337,10 +337,9 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
 
   function draftedKid(kid) {
     const row = el('div', 'drafted-kid')
-    row.append(el('span', nameClass(kid.home_perk), kid.name))
-    const stats = el('span', 'drafted-stats')
-    for (const [stat, label] of DRAFTED_STATS) stats.append(statChip(label, kid.stats?.[stat]))
-    row.append(stats)
+    const name = el('span', nameClass(kid.home_perk), kid.name)
+    withHomeStar(name, kid.home_perk)
+    row.append(name, kidStatGrid(kid.stats))
     return row
   }
 
@@ -351,12 +350,12 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
     const head = el('div', 'card-head')
     const title = el('span', 'kid-title')
     const nick = kid.nickname ? ` "${kid.nickname}"` : ''
-    title.append(kidNameButton(`${kidName(kid)}${nick}`, nameClass(kid.home_perk), () => {
+    title.append(withHomeStar(kidNameButton(`${kidName(kid)}${nick}`, nameClass(kid.home_perk), () => {
       state.seenId = kid.id
       state.detailId = kid.id
       markSeenCard(prompt, card)
       presentKid()
-    }))
+    }), kid.home_perk))
     head.append(title)
     const actions = el('div', 'card-actions')
     const choose = el('button', '', 'PICK')
@@ -365,13 +364,10 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
     if (pick.enabled) choose.addEventListener('click', () => onPick(kid.id))
     actions.append(choose)
     head.append(actions)
-    card.append(head)
+    card.append(head, kidStatGrid(kid.base_stats))
     if (kid.flavor) card.append(el('span', '', kid.flavor))
     const brought = perkLine(kid.home_perk)
     if (brought) card.append(el('span', '', brought))
-    const stats = el('span', 'kid-stats')
-    for (const [stat, label] of KID_STATS) stats.append(statChip(label, kid.base_stats?.[stat]))
-    card.append(stats)
     if (state.pickError && state.pickKid === kid.id) card.append(el('p', 'alert', state.pickError))
     return card
   }

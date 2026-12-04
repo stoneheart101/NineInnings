@@ -325,6 +325,10 @@ select:focus-visible {
   [role='link']:focus-visible .season-name,
   [role='link']:hover .game-date,
   [role='link']:focus-visible .game-date,
+  [role='link']:hover .home-star,
+  [role='link']:focus-visible .home-star,
+  button:not(:disabled):hover .home-star,
+  button:not(:disabled):focus-visible .home-star,
   button:not(:disabled):hover .season-status,
   button:not(:disabled):focus-visible .season-status,
   button:not(:disabled):hover .season-name,
@@ -876,8 +880,9 @@ button.edge {
   color: #9ec9ff;
 }
 
-.home-help {
+.home-star {
   color: #ffe14a;
+  margin-left: 0.28em;
 }
 
 .choices form.name-team,
@@ -1122,10 +1127,28 @@ button.kid-name {
 
 
 .kid-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 0.75em;
+  display: grid;
+  grid-template-columns: repeat(7, max-content);
+  justify-content: space-between;
+  gap: 0.15em 0.35em;
   width: 100%;
+  min-width: 0;
+  font-size: clamp(11px, 3.1cqi, 0.72em);
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.kid-stats .kid-stat,
+.kid-stats .stat-label,
+.kid-stats .stat-num {
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: keep-all;
+  text-align: center;
 }
 
 .stat-bars {
@@ -1238,21 +1261,17 @@ button.kid-name {
   min-width: 0;
 }
 
-.drafted-stats {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 2px;
-  width: 100%;
+.drafted-kid .kid-stats {
+  margin-top: 2px;
 }
 
-.drafted-stats .kid-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-  font-size: clamp(11px, 2.2cqi, 0.62em);
-  line-height: 1.05;
-  white-space: nowrap;
+@media (max-width: 799px) {
+  .card .card-head button:not(:disabled),
+  .card .card-head a,
+  .card a {
+    text-decoration: underline;
+    text-underline-offset: 0.12em;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {

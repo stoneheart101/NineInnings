@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { KID_FIELD_HEAD, fieldIntro, homeFieldLine, homePerkForGame, kidFieldNote, nameClass, perkChoices, perkHelp, perkLine } from './home-perk.js'
+import { HOME_STAR, KID_FIELD_HEAD, fieldIntro, homeFieldLine, homePerkForGame, kidFieldNote, nameClass, perkChoices, perkHelp, perkLine } from './home-perk.js'
 
 test('a chosen home field drops the explanation, and kid advantages name the roster', () => {
   assert.equal(fieldIntro(null).startsWith('PICK ONE. IT CANNOT BE CHANGED.'), true)
@@ -20,10 +20,11 @@ test('a perk names itself on the kid and on the home game', () => {
   assert.equal(perkLine('short_fence'), '')
   assert.equal(perkLine(null), '')
   assert.equal(perkLine('not_a_perk'), '')
-  assert.equal(nameClass('moms_muffins'), 'season-name home-help')
+  assert.equal(HOME_STAR, '★')
+  assert.equal(nameClass('moms_muffins'), 'season-name')
   assert.equal(nameClass(null), 'season-name')
   assert.equal(nameClass('short_fence', 'card-title'), 'card-title')
-  assert.equal(nameClass('moms_muffins', 'card-title'), 'card-title home-help')
+  assert.equal(nameClass('moms_muffins', 'card-title'), 'card-title')
   assert.equal(homeFieldLine('familiar_mound'), 'HOME FIELD: FAMILIAR MOUND')
   assert.equal(homeFieldLine('mowed_grass'), 'HOME FIELD: MOWED GRASS')
   assert.equal(homeFieldLine(''), '')
