@@ -24,13 +24,19 @@ function result() {
 test('the line score keeps each inning and the totals', () => {
   const box = boxScore(result())
   assert.deepEqual(box.innings, [1, 9])
-  assert.deepEqual(box.sides[0], { team_id: AWAY, name: 'VISITORS', marks: ['0', '2'], runs: 2, hits: 4, errors: 1 })
+  assert.deepEqual(box.sides[0], { team_id: AWAY, name: 'VISITORS', marks: ['0', '2'], runs: 2, hits: 4, errors: 1, lob: null })
   assert.equal(box.sides[1].marks[1], 'x')
   assert.deepEqual(box.groups.map((group) => group.name), ['VISITORS', 'HOME'])
   assert.equal(box.groups[0].team_id, AWAY)
-  assert.deepEqual(box.groups[0].rows[0], {
-    team_id: AWAY, player_id: '', name: 'Sam', ab: 4, h: 2, r: 2, rbi: 1, bb: 1, k: 0, outs: 2,
+  assert.equal(box.sides[0].lob, null)
+  assert.deepEqual(box.groups[0].batting[0], {
+    team_id: AWAY, player_id: '', name: 'Sam', g: 1, ab: 4, h: 2, r: 2, rbi: 1, bb: 1, k: 0, avg: '.500', obp: '.600',
   })
+  assert.deepEqual(box.groups[0].pitching[0], {
+    team_id: AWAY, player_id: '', name: 'Sam', ip: '0.2', h: null, r: null, er: null, bb: null, k: null, era: null,
+  })
+  assert.equal(box.groups[0].defense, null)
+  assert.equal(box.groups[1].pitching.length, 0)
 })
 
 test('a line without a team stays in one grid', () => {
@@ -40,7 +46,7 @@ test('a line without a team stays in one grid', () => {
   const box = boxScore(game)
   assert.equal(box.groups.length, 1)
   assert.equal(box.groups[0].name, 'THE LINE')
-  assert.equal(box.groups[0].rows.length, 2)
+  assert.equal(box.groups[0].batting.length, 2)
 })
 
 test('a broken line does not become a grid', () => {
@@ -82,16 +88,49 @@ test('the export lists the score grid and each stat grid', () => {
     'HOME,1,x,1,3,0',
     '',
     '"Visitors, Jr"',
-    ',AB,H,R,RBI,BB,K,OUTS',
-    'Sam,4,2,2,1,1,0,2',
+    'BATTING',
+    ',G,AB,H,R,RBI,BB,K,AVG,OBP',
+    'Sam,1,4,2,2,1,1,0,.500,.600',
+    'PITCHING',
+    ',IP,H,R,ER,BB,K,ERA',
+    'Sam,0.2,-,-,-,-,-,-',
     '',
     'HOME',
-    ',AB,H,R,RBI,BB,K,OUTS',
-    'Pat,3,1,1,0,0,1,0',
+    'BATTING',
+    ',G,AB,H,R,RBI,BB,K,AVG,OBP',
+    'Pat,1,3,1,1,0,0,1,.333,.333',
     '',
   ].join('\n'))
   game.lines[0].h = '1'
   assert.equal(boxCsv(game), '')
+})
+
+test('a detailed line separates pitching and defense and keeps the team left on base', () => {
+  const game = result()
+  game.away.lob = 6
+  game.home.lob = 4
+  game.lines[0] = {
+    team_id: HOME, player_id: 'pat', name: 'Pat',
+    ab: 3, h: 1, r: 1, rbi: 0, bb: 0, k: 1, outs: 0,
+    po: 2, a: 1, e: 0, dp: 1, ph: 0, pr: 0, per: 0, pbb: 0, pk: 0,
+  }
+  game.lines[1] = {
+    team_id: AWAY, player_id: 'sam', name: 'Sam',
+    ab: 4, h: 2, r: 2, rbi: 1, bb: 1, k: 0, outs: 6,
+    po: 1, a: 2, e: 1, dp: 0, ph: 5, pr: 3, per: 2, pbb: 1, pk: 4,
+  }
+  const box = boxScore(game)
+  assert.equal(box.sides[0].lob, 6)
+  assert.equal(box.sides[1].lob, 4)
+  assert.equal(box.groups[0].defenseTotal.po, 1)
+  assert.equal(box.groups[0].defenseTotal.e, 1)
+  assert.equal(box.groups[0].pitching[0].era, '9.00')
+  assert.equal(box.groups[0].pitching[0].h, 5)
+  assert.equal(box.groups[1].defense[0].po, 2)
+  assert.equal(boxCsv(game).includes(',1,9,R,H,E,LOB'), true)
+  assert.equal(boxCsv(game).includes('DEFENSE'), true)
+  assert.equal(boxCsv(game).includes('TOTAL,1,2,1,0'), true)
+  assert.equal(boxCsv(game).includes('Sam,2,5,3,2,1,4,9.00'), true)
 })
 
 test('a game with no packed items has no used list', () => {

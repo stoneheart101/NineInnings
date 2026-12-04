@@ -29,33 +29,68 @@ function nameClass(teamId, myTeamId, awayId, homeId) {
   return tone ? `score-name ${tone}` : 'score-name'
 }
 
+const BATTING = [
+  ['g', 'G'],
+  ['ab', 'AB'],
+  ['h', 'H'],
+  ['r', 'R'],
+  ['rbi', 'RBI'],
+  ['bb', 'BB'],
+  ['k', 'K'],
+  ['avg', 'AVG'],
+  ['obp', 'OBP'],
+]
+const PITCHING = [
+  ['ip', 'IP'],
+  ['h', 'H'],
+  ['r', 'R'],
+  ['er', 'ER'],
+  ['bb', 'BB'],
+  ['k', 'K'],
+  ['era', 'ERA'],
+]
+const DEFENSE = [
+  ['po', 'PO'],
+  ['a', 'A'],
+  ['e', 'E'],
+  ['dp', 'DP'],
+]
+
+function shown(value) {
+  return value == null || value === '' ? '-' : String(value)
+}
+
 function lineGrid(box, myTeamId, awayId, homeId) {
+  const lobbed = box.sides.some((side) => Number.isInteger(side.lob))
   const node = el('div', 'score-grid')
-  node.style.setProperty('--score-cols', String(box.innings.length + 3))
+  node.style.setProperty('--score-cols', String(box.innings.length + (lobbed ? 4 : 3)))
   node.append(cell('score-h', ''))
   for (const inning of box.innings) node.append(cell('score-h', String(inning)))
   for (const label of ['R', 'H', 'E']) node.append(cell('score-h', label))
+  if (lobbed) node.append(cell('score-h', 'LOB'))
   for (const side of box.sides) {
     node.append(cell(nameClass(side.team_id, myTeamId, awayId, homeId), side.name))
     for (const mark of side.marks) node.append(cell(scoreNumberClass(mark), mark))
     node.append(cell(scoreNumberClass(side.runs), String(side.runs)))
     node.append(cell(scoreNumberClass(side.hits), String(side.hits)))
     node.append(cell(scoreNumberClass(side.errors), String(side.errors)))
+    if (lobbed) node.append(cell(scoreNumberClass(shown(side.lob)), shown(side.lob)))
   }
   return node
 }
 
-function statGrid(rows, myTeamId, awayId, homeId, onKid) {
+function statGrid(rows, columns, myTeamId, awayId, homeId, onKid) {
   const node = el('div', 'stat-grid')
+  node.style.setProperty('--stat-cols', String(columns.length))
   node.append(cell('score-h', ''))
-  for (const label of ['AB', 'H', 'R', 'RBI', 'BB', 'K', 'OUTS']) node.append(cell('score-h', label))
+  for (const [, label] of columns) node.append(cell('score-h', label))
   for (const row of rows) {
     const tone = scoreTone(row.team_id, myTeamId, awayId, homeId)
     const name = el('span', nameClass(row.team_id, myTeamId, awayId, homeId))
-    if (onKid) name.append(kidNameButton(row.name, tone, () => onKid(row.player_id, row.name)))
+    if (onKid && row.player_id) name.append(kidNameButton(row.name, tone, () => onKid(row.player_id, row.name)))
     else name.textContent = row.name
     node.append(name)
-    for (const key of ['ab', 'h', 'r', 'rbi', 'bb', 'k', 'outs']) node.append(cell(scoreNumberClass(row[key]), String(row[key])))
+    for (const [key] of columns) node.append(cell(scoreNumberClass(shown(row[key])), shown(row[key])))
   }
   return node
 }
@@ -185,8 +220,24 @@ export function scoreNodes(result, myTeamId = '', onKid, leadIds) {
   const nodes = [lineGrid(lined, myTeamId, awayId, homeId)]
   for (const group of leadSort(box.groups, leadIds, (group) => group.team_id)) {
     const tone = scoreTone(group.team_id, myTeamId, awayId, homeId)
-    nodes.push(el('p', tone ? `section ${tone}` : 'section', group.name))
-    nodes.push(statGrid(group.rows, myTeamId, awayId, homeId, onKid))
+    const head = tone ? `section ${tone}` : 'section'
+    nodes.push(el('p', head, group.name))
+    nodes.push(el('p', 'section', 'BATTING'))
+    nodes.push(statGrid(group.batting, BATTING, myTeamId, awayId, homeId, onKid))
+    if (group.pitching.length) {
+      nodes.push(el('p', 'section', 'PITCHING'))
+      nodes.push(statGrid(group.pitching, PITCHING, myTeamId, awayId, homeId, onKid))
+    }
+    if (group.defense) {
+      nodes.push(el('p', 'section', 'DEFENSE'))
+      const total = {
+        team_id: group.team_id,
+        player_id: '',
+        name: 'TOTAL',
+        ...group.defenseTotal,
+      }
+      nodes.push(statGrid([...group.defense, total], DEFENSE, myTeamId, awayId, homeId, onKid))
+    }
   }
   nodes.push(exportRow(result))
   return nodes

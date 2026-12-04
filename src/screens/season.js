@@ -5,8 +5,7 @@ import { gameOpens, nextScheduleView, scheduleDays } from '../schedule-view.js'
 import { neighborhoodPlayLabel, practiceGate } from '../practice-wait.js'
 import { draftIsActive } from '../menu.js'
 import { forfeitCall } from '../forfeit.js'
-import { gameKind, historyPage, narrativeLead, playedGames, playedScore, vsSides } from '../played.js'
-import { recapClose } from '../recap.js'
+import { gameKind, historyPage, playedGames, playedScore, vsSides } from '../played.js'
 import { practiceStanding, rankStandings } from '../standings.js'
 import { closeDraft, renderDraft } from './draft.js'
 import { barActions, closePopup, mountPopup, popupKind } from '../popup.js'
@@ -21,6 +20,7 @@ import { WHY, deleteReason, scrimmageReason } from '../why.js'
 import { bidSteps, recruitPrice } from '../recruit-price.js'
 import { countdownFromStamp, stampTurn, turnHoursLabel, windowFace } from '../turn-clock.js'
 import { coachesWaiting, compareRecruits, highBidNote, leaveLabel, tryoutWaitLine } from '../recruit-board.js'
+import { bidHistoryLines } from '../bid-history.js'
 import { heldPurse } from '../held-purse.js'
 import { placeLine, rewardLine, rewardVersions, rewardsReady, scheduleWinLines, sideOf } from '../game-purse.js'
 import { nameClass, perkHelp, perkLine, withHomeStar } from '../home-perk.js'
@@ -141,7 +141,9 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     bids: [],
     offers: [],
     passes: [],
+    bidLog: [],
     bidsFailed: false,
+    bidLogFailed: false,
     strengths: {},
     strengthFailed: false,
     rewards: {},
@@ -161,6 +163,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     confirmTryout: '',
     confirmPass: '',
     confirmBid: null,
+    historyBid: '',
     clocks: [],
     clocksFailed: false,
     seenId: '',
@@ -280,6 +283,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const deleting = Boolean(state.confirmDelete && season && season.commissioner_id === state.userId)
     if (deleting) deletePopup(season)
     else if (state.confirmPass) passPopup()
+    else if (state.historyBid) historyPopup()
     else if (state.confirmBid) bidPopup()
     else if (state.confirmTryout) tryoutPopup()
     else if (visible !== 'draft') presentKid()
@@ -452,6 +456,54 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     })
   }
 
+  function linesFor(bid) {
+    if (!bid || state.bidLogFailed) return []
+    return bidHistoryLines(state.bidLog, state.teams, bid.id, {
+      teamId: bid.high_team_id,
+      bottlecaps: Number(bid.bottlecap_bid) || 0,
+    })
+  }
+
+  function historyNodes(bid, { empty = false, labeled = false } = {}) {
+    if (state.bidLogFailed) return [el('p', 'alert', 'THE BIDS DID NOT LOAD')]
+    const lines = linesFor(bid)
+    if (!lines.length) return empty ? [el('p', '', 'NO BIDS YET')] : []
+    const nodes = labeled ? [el('p', 'section', 'BIDDING HISTORY')] : []
+    for (const line of lines) nodes.push(el('p', '', line))
+    return nodes
+  }
+
+  function historyBody(bid) {
+    const body = el('div', 'bid-log')
+    for (const node of historyNodes(bid, { empty: true })) body.append(node)
+    return body
+  }
+
+  function historyPopup() {
+    const bid = (state.bids || []).find((row) => row.id === state.historyBid)
+    if (!bid) {
+      state.historyBid = ''
+      if (popupKind() !== 'kid') closePopup()
+      return
+    }
+    mountPopup(host, {
+      title: 'BIDDING HISTORY',
+      content: historyBody(bid),
+      actions: [{
+        label: 'BACK',
+        onClick() {
+          state.historyBid = ''
+          closePopup()
+        },
+      }],
+      onClose() {
+        if (!state.historyBid) return
+        state.historyBid = ''
+        paint()
+      },
+    })
+  }
+
   function bidPopup() {
     const pick = state.confirmBid
     const kid = (state.kids || []).find((item) => item.id === pick?.id)
@@ -461,10 +513,13 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       return
     }
     const offer = bidOffer(kid, pick.high)
+    const content = el('div', 'bid-log')
+    for (const node of historyNodes(openBid(kid), { labeled: true })) content.append(node)
+    content.append(el('p', '', 'BIDDING TOO MUCH HURTS YOUR REPUTATION.'))
     mountPopup(host, {
       title: 'BID',
       note: 'YOU WILL LOSE 1 REP IF YOU BID. YOU WILL LOSE THE BC IF YOU WIN THE BID.',
-      content: el('p', '', 'BIDDING TOO MUCH HURTS YOUR REPUTATION.'),
+      content,
       actions: [
         ...offer.steps.map((step) => ({
           label: `BID ${step.step}`,
@@ -954,12 +1009,10 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const head = el('div', 'card-head')
     head.append(matchTitle(game), cardAction('REVIEW', open))
     const when = new Date(game.starts_at)
-    const bits = [playedScore(game), gameKind(game)]
+    const bits = [playedScore(game, myTeam()?.id || ''), gameKind(game)]
     if (!Number.isNaN(when.getTime())) bits.push(clockLabel12(when))
     const detail = bits.filter(Boolean).join(' · ')
     card.append(head, el('p', '', detail))
-    const lead = recapClose(game) || narrativeLead(game.narrative)
-    if (lead) card.append(el('p', '', lead))
     return card
   }
 
@@ -1245,6 +1298,22 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     return `HIGH BID ${Number(bid.bottlecap_bid) || 0} BC`
   }
 
+  function highBidButton(bid) {
+    const button = el('button', 'bid-history', highBidLine(bid))
+    button.type = 'button'
+    button.addEventListener('click', (event) => {
+      event.stopPropagation()
+      state.historyBid = bid.id
+      state.confirmBid = null
+      state.confirmPass = ''
+      state.confirmTryout = ''
+      state.detailId = ''
+      state.bidError = ''
+      paint()
+    })
+    return button
+  }
+
   function bidPurse(price, caps) {
     if (!price || !Number.isInteger(caps) || caps < 0) return null
     return { reputation: 1, bottlecaps: caps }
@@ -1363,9 +1432,9 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const leader = bid.high_team_id === team?.id
     const note = highBidNote(leader)
     if (note) {
-      card.append(head, el('p', '', highBidLine(bid)))
+      card.append(head)
       if (state.bidError && state.bidKid === kid.id) card.append(el('p', 'alert', state.bidError))
-      card.append(el('p', 'card-wait high-bid', note))
+      card.append(highBidButton(bid), el('p', 'card-wait high-bid', note))
       return card
     }
     const offer = bidOffer(kid, Number(bid.bottlecap_bid) || 0)
@@ -1374,7 +1443,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const actions = el('div', 'card-actions')
     actions.append(choose)
     head.append(actions)
-    card.append(head, el('p', '', highBidLine(bid)))
+    card.append(head, highBidButton(bid))
     if (!coachPrice(kid)) card.append(el('p', 'alert', 'THE PRICE DID NOT LOAD'))
     if (state.bidError && state.bidKid === kid.id) card.append(el('p', 'alert', state.bidError))
     if (offer.why) card.append(el('p', 'why', offer.why))
@@ -1486,7 +1555,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         ? el('p', 'alert', 'THE BIDS DID NOT LOAD')
         : el('p', 'card-wait', tryoutWaitLine(coachesLeft(kid))))
     } else if (bid && kid.offer && kid.offer !== 'tryout') {
-      card.append(el('p', '', highBidLine(bid)))
+      card.append(highBidButton(bid))
       card.append(el('p', leading ? 'card-wait high-bid' : 'card-wait', leading ? 'YOU HAVE THE HIGH BID' : 'BIDDING IS IN PROGRESS'))
     }
     if (!passed && kid.offer === 'tryout' && !offered) {
@@ -1775,7 +1844,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       }
     }
     if (mine !== pull || host.dataset.paint !== token || !host.isConnected) return
-    const [season, teams, kids, draft, games, standings, lineup, locks, bids, offers, passes, clocks] = await Promise.all([
+    const [season, teams, kids, draft, games, standings, lineup, locks, bids, offers, passes, clocks, bidLog] = await Promise.all([
       seasonRow(),
       supabase
         .from('teams')
@@ -1822,6 +1891,11 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         .from('turn_clocks')
         .select('id, kind, subject_id, team_id, turn_key, due_at')
         .eq('season_id', seasonId),
+      supabase
+        .from('recruit_bid_log')
+        .select('id, bid_id, season_id, team_id, bottlecaps, created_at')
+        .eq('season_id', seasonId)
+        .order('created_at', { ascending: true }),
     ])
     if (mine !== pull || host.dataset.paint !== token || !host.isConnected) return
     state.userId = session.data.session?.user?.id ?? ''
@@ -1832,10 +1906,13 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     state.lineup = []
     state.locksFailed = false
     state.locks = []
+    const logMissing = Boolean(bidLog.error) && /recruit_bid_log|schema cache/i.test(bidLog.error.message || '')
     state.bidsFailed = Boolean(bids.error || offers.error || passes.error)
+    state.bidLogFailed = Boolean(bidLog.error) && !logMissing
     state.bids = bids.error ? [] : (bids.data || [])
     state.offers = offers.error ? [] : (offers.data || [])
     state.passes = passes.error ? [] : (passes.data || [])
+    state.bidLog = bidLog.error ? [] : (bidLog.data || [])
     state.draftFailed = Boolean(draft.error)
     state.draft = draft.error ? null : draft.data
     state.gamesFailed = Boolean(games.error)
@@ -1856,7 +1933,9 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       state.bids = []
       state.offers = []
       state.passes = []
+      state.bidLog = []
       state.bidsFailed = false
+      state.bidLogFailed = false
       state.clocks = []
       state.clocksFailed = false
     } else if (!season.data) {
@@ -1872,7 +1951,9 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       state.bids = []
       state.offers = []
       state.passes = []
+      state.bidLog = []
       state.bidsFailed = false
+      state.bidLogFailed = false
       state.clocks = []
       state.clocksFailed = false
     } else {

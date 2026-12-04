@@ -18,8 +18,15 @@ test('a played game is named by kind', () => {
   assert.equal(gameKind({}), 'OFFICIAL')
 })
 
-test('the score line is away to home', () => {
-  assert.equal(playedScore({ result: { away: { runs: 1 }, home: { runs: 0 } } }), '1 TO 0')
+test('the score line follows the header', () => {
+  const game = {
+    away_team_id: 'away',
+    home_team_id: 'home',
+    result: { away: { runs: 1 }, home: { runs: 4 } },
+  }
+  assert.equal(playedScore(game, 'home'), '4 TO 1')
+  assert.equal(playedScore(game, 'away'), '1 TO 4')
+  assert.equal(playedScore(game, ''), '1 TO 4')
   assert.equal(playedScore({ result: { away: { runs: 4 } } }), '')
   assert.equal(playedScore({ result: { forfeit: 'both', away: { runs: 0 }, home: { runs: 0 } } }), 'FORFEIT')
   assert.equal(playedScore(null), '')

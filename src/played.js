@@ -13,12 +13,17 @@ export function gameKind(game) {
   return 'OFFICIAL'
 }
 
-export function playedScore(game) {
+export function playedScore(game, mineId) {
   if (forfeitCall(game?.result)) return 'FORFEIT'
-  const away = game?.result?.away?.runs
-  const home = game?.result?.home?.runs
-  if (!Number.isInteger(away) || !Number.isInteger(home)) return ''
-  return `${away} TO ${home}`
+  const awayRuns = game?.result?.away?.runs
+  const homeRuns = game?.result?.home?.runs
+  if (!Number.isInteger(awayRuns) || !Number.isInteger(homeRuns)) return ''
+  const [first, second] = vsSides(
+    { id: game?.away_team_id || '', runs: awayRuns },
+    { id: game?.home_team_id || '', runs: homeRuns },
+    mineId,
+  )
+  return `${first.runs} TO ${second.runs}`
 }
 
 export function narrativeLead(text) {

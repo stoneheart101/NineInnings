@@ -18,19 +18,82 @@ function lineOk(row) {
     && ['ab', 'h', 'r', 'rbi', 'bb', 'k', 'outs'].every((key) => whole(row[key]) != null)
 }
 
-function kid(row) {
-  return {
+function slashLine(value) {
+  if (!Number.isFinite(value)) return '-'
+  const text = value.toFixed(3)
+  return text.startsWith('0.') ? text.slice(1) : text
+}
+
+function average(hits, atBats) {
+  if (!atBats) return '-'
+  return slashLine(hits / atBats)
+}
+
+function onBase(hits, walks, atBats) {
+  const chances = atBats + walks
+  if (!chances) return '-'
+  return slashLine((hits + walks) / chances)
+}
+
+function innings(outs) {
+  const n = Number.isInteger(outs) && outs > 0 ? outs : 0
+  if (!n) return '0'
+  const full = Math.floor(n / 3)
+  const rest = n % 3
+  return rest ? `${full}.${rest}` : String(full)
+}
+
+function era(earned, outs) {
+  if (!Number.isInteger(earned) || !Number.isInteger(outs) || outs <= 0) return null
+  return ((earned * 9) / (outs / 3)).toFixed(2)
+}
+
+function counted(row, key) {
+  return whole(row?.[key])
+}
+
+function kid(row, detailed) {
+  const batting = {
     team_id: row.team_id || '',
     player_id: row.player_id || '',
     name: row.name.trim(),
+    g: 1,
     ab: row.ab,
     h: row.h,
     r: row.r,
     rbi: row.rbi,
     bb: row.bb,
     k: row.k,
-    outs: row.outs,
+    avg: average(row.h, row.ab),
+    obp: onBase(row.h, row.bb, row.ab),
   }
+  const faced = row.outs > 0 || (detailed && ['ph', 'pr', 'per', 'pbb', 'pk'].some((key) => (counted(row, key) || 0) > 0))
+  const pitching = faced
+    ? {
+      team_id: batting.team_id,
+      player_id: batting.player_id,
+      name: batting.name,
+      ip: innings(row.outs),
+      h: detailed ? counted(row, 'ph') ?? 0 : null,
+      r: detailed ? counted(row, 'pr') ?? 0 : null,
+      er: detailed ? counted(row, 'per') ?? 0 : null,
+      bb: detailed ? counted(row, 'pbb') ?? 0 : null,
+      k: detailed ? counted(row, 'pk') ?? 0 : null,
+      era: detailed ? era(counted(row, 'per') ?? 0, row.outs) : null,
+    }
+    : null
+  const defense = detailed
+    ? {
+      team_id: batting.team_id,
+      player_id: batting.player_id,
+      name: batting.name,
+      po: counted(row, 'po') ?? 0,
+      a: counted(row, 'a') ?? 0,
+      e: counted(row, 'e') ?? 0,
+      dp: counted(row, 'dp') ?? 0,
+    }
+    : null
+  return { batting, pitching, defense }
 }
 
 function csvCell(value) {
@@ -43,6 +106,10 @@ function csvLine(cells) {
   return cells.map(csvCell).join(',')
 }
 
+function mark(value) {
+  return value == null || value === '' ? '-' : value
+}
+
 export function csvFileName(result) {
   const piece = (name) => String(name || 'TEAM').trim().toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '') || 'TEAM'
   return `${piece(result?.away?.name)}-VS-${piece(result?.home?.name)}.csv`
@@ -51,22 +118,46 @@ export function csvFileName(result) {
 export function boxCsv(result) {
   const box = boxScore(result)
   if (!box) return ''
+  const lobbed = box.sides.some((side) => Number.isInteger(side.lob))
   const rows = [[
     '',
     ...box.innings.map(String),
     'R',
     'H',
     'E',
+    ...(lobbed ? ['LOB'] : []),
   ]]
   for (const side of box.sides) {
-    rows.push([side.name, ...side.marks, side.runs, side.hits, side.errors])
+    rows.push([
+      side.name,
+      ...side.marks,
+      side.runs,
+      side.hits,
+      side.errors,
+      ...(lobbed ? [Number.isInteger(side.lob) ? side.lob : '-'] : []),
+    ])
   }
   for (const group of box.groups) {
     rows.push([])
     rows.push([group.name])
-    rows.push(['', 'AB', 'H', 'R', 'RBI', 'BB', 'K', 'OUTS'])
-    for (const row of group.rows) {
-      rows.push([row.name, row.ab, row.h, row.r, row.rbi, row.bb, row.k, row.outs])
+    rows.push(['BATTING'])
+    rows.push(['', 'G', 'AB', 'H', 'R', 'RBI', 'BB', 'K', 'AVG', 'OBP'])
+    for (const row of group.batting) {
+      rows.push([row.name, row.g, row.ab, row.h, row.r, row.rbi, row.bb, row.k, row.avg, row.obp])
+    }
+    if (group.pitching.length) {
+      rows.push(['PITCHING'])
+      rows.push(['', 'IP', 'H', 'R', 'ER', 'BB', 'K', 'ERA'])
+      for (const row of group.pitching) {
+        rows.push([row.name, row.ip, mark(row.h), mark(row.r), mark(row.er), mark(row.bb), mark(row.k), mark(row.era)])
+      }
+    }
+    if (group.defense) {
+      rows.push(['DEFENSE'])
+      rows.push(['', 'PO', 'A', 'E', 'DP'])
+      for (const row of group.defense) rows.push([row.name, row.po, row.a, row.e, row.dp])
+      const total = group.defenseTotal
+      rows.push(['TOTAL', total.po, total.a, total.e, total.dp])
     }
   }
   return `${rows.map(csvLine).join('\n')}\n`
@@ -86,6 +177,8 @@ export function boxScore(result) {
   if (!inningsOk || !lines || !sideOk(away) || !sideOk(home) || lines.some((row) => !lineOk(row))) {
     return null
   }
+  const detailed = lines.some((row) => whole(row?.po) != null)
+  const lob = (row) => whole(row?.lob)
   const side = (row, key) => ({
     team_id: row.team_id || '',
     name: row.name.trim(),
@@ -93,15 +186,35 @@ export function boxScore(result) {
     runs: row.runs,
     hits: row.hits,
     errors: row.errors,
+    lob: lob(row),
   })
+  const grouped = (rows) => {
+    const kids = rows.map((row) => kid(row, detailed))
+    const defense = detailed ? kids.map((item) => item.defense) : null
+    const defenseTotal = defense
+      ? defense.reduce((sum, row) => ({
+        po: sum.po + row.po,
+        a: sum.a + row.a,
+        e: sum.e + row.e,
+        dp: sum.dp + row.dp,
+      }), { po: 0, a: 0, e: 0, dp: 0 })
+      : null
+    return {
+      batting: kids.map((item) => item.batting),
+      pitching: kids.map((item) => item.pitching).filter(Boolean),
+      defense,
+      defenseTotal,
+    }
+  }
   const groups = [
-    { team_id: away.team_id || '', name: away.name.trim(), rows: lines.filter((row) => row.team_id === away.team_id).map(kid) },
-    { team_id: home.team_id || '', name: home.name.trim(), rows: lines.filter((row) => row.team_id === home.team_id).map(kid) },
+    { team_id: away.team_id || '', name: away.name.trim(), ...grouped(lines.filter((row) => row.team_id === away.team_id)) },
+    { team_id: home.team_id || '', name: home.name.trim(), ...grouped(lines.filter((row) => row.team_id === home.team_id)) },
   ]
-  const placed = groups[0].rows.length + groups[1].rows.length
+  const placed = groups[0].batting.length + groups[1].batting.length
+  const loose = grouped(lines)
   const shown = placed || !lines.length
-    ? groups.filter((group) => group.rows.length)
-    : [{ team_id: '', name: 'THE LINE', rows: lines.map(kid) }]
+    ? groups.filter((group) => group.batting.length)
+    : [{ team_id: '', name: 'THE LINE', ...loose }]
   return {
     innings: innings.map((inn) => inn.inning),
     sides: [side(away, 'away'), side(home, 'home')],
