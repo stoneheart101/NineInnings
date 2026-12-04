@@ -52,7 +52,7 @@ body {
   flex: 1 1 auto;
   min-height: 0;
   background: #000;
-  border: 3px solid #f2f2f2;
+  border: 0;
   padding: clamp(6px, 1.6vw, 16px);
   display: flex;
   flex-direction: column;
@@ -327,6 +327,24 @@ select:focus-visible {
   [role='link']:focus-visible .game-date,
   [role='link']:hover .home-star,
   [role='link']:focus-visible .home-star,
+  [role='link']:hover .turn-left,
+  [role='link']:focus-visible .turn-left,
+  [role='link']:hover .score-h,
+  [role='link']:focus-visible .score-h,
+  [role='link']:hover .tryout-mark,
+  [role='link']:focus-visible .tryout-mark,
+  [role='link']:hover .fact-label,
+  [role='link']:focus-visible .fact-label,
+  [role='link']:hover .perk-on,
+  [role='link']:focus-visible .perk-on,
+  [role='link']:hover .game-bye,
+  [role='link']:focus-visible .game-bye,
+  [role='link']:hover .high-bid,
+  [role='link']:focus-visible .high-bid,
+  [role='link']:hover .filter-name,
+  [role='link']:focus-visible .filter-name,
+  [role='link']:hover .stat-bar-label,
+  [role='link']:focus-visible .stat-bar-label,
   button:not(:disabled):hover .home-star,
   button:not(:disabled):focus-visible .home-star,
   button:not(:disabled):hover .season-status,
@@ -334,7 +352,17 @@ select:focus-visible {
   button:not(:disabled):hover .season-name,
   button:not(:disabled):focus-visible .season-name,
   button:not(:disabled):hover .game-date,
-  button:not(:disabled):focus-visible .game-date {
+  button:not(:disabled):focus-visible .game-date,
+  button:not(:disabled):hover .turn-left,
+  button:not(:disabled):focus-visible .turn-left,
+  button:not(:disabled):hover .high-bid,
+  button:not(:disabled):focus-visible .high-bid,
+  button:not(:disabled):hover .score-h,
+  button:not(:disabled):focus-visible .score-h,
+  button:not(:disabled):hover .tryout-mark,
+  button:not(:disabled):focus-visible .tryout-mark,
+  button:not(:disabled):hover .perk-on,
+  button:not(:disabled):focus-visible .perk-on {
     color: #000;
     border-bottom-color: #000;
   }
@@ -482,6 +510,7 @@ input.num {
 
 .card.seen {
   border-color: var(--mark);
+  scroll-margin: 4.5rem;
 }
 
 .card[role='link'],
@@ -814,6 +843,10 @@ button.edge {
   text-align: right;
 }
 
+.high-bid {
+  color: var(--mark);
+}
+
 .tryout-mark {
   flex: 0 0 auto;
   margin-left: auto;
@@ -881,8 +914,19 @@ button.edge {
 }
 
 .home-star {
+  display: inline-block;
+  width: 1cap;
+  height: 1cap;
+  margin-left: 1ch;
+  vertical-align: baseline;
+  line-height: 0;
   color: #ffe14a;
-  margin-left: 0.28em;
+}
+
+.home-star svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .choices form.name-team,
@@ -982,12 +1026,10 @@ button.edge {
   text-align: right;
 }
 
-.card-actions > button + button::before,
-.card-actions > a + a::before,
-.card-actions > button + a::before,
-.card-actions > a + button::before {
-  content: "|";
-  margin-right: 0.55em;
+.card-bar {
+  flex: 0 0 auto;
+  line-height: 1;
+  text-decoration: none;
 }
 
 .bid-steps {
@@ -1126,6 +1168,11 @@ button.kid-name {
 
 
 
+.kid-card,
+.drafted-kid {
+  container-type: inline-size;
+}
+
 .kid-stats {
   display: grid;
   grid-template-columns: repeat(7, max-content);
@@ -1133,7 +1180,7 @@ button.kid-name {
   gap: 0.15em 0.35em;
   width: 100%;
   min-width: 0;
-  font-size: clamp(11px, 3.1cqi, 0.72em);
+  font-size: min(1em, calc(100cqi / 11));
   line-height: 1.05;
   white-space: nowrap;
   overflow-wrap: normal;
@@ -1201,7 +1248,7 @@ button.kid-name {
   width: auto;
   max-width: 100%;
   flex: 0 0 auto;
-  color: var(--mark);
+  color: inherit;
 }
 
 .kid-card .lineup-slot select.bench,
@@ -1230,6 +1277,22 @@ button.kid-name {
   min-width: 0;
   width: min(100%, 28ch);
   flex: 1 1 12ch;
+}
+
+.lineup-slot select {
+  appearance: none;
+  -webkit-appearance: none;
+  border-bottom: 0;
+  padding: 0;
+  background-image: none;
+}
+
+.lineup-slot select:not(:disabled) {
+  cursor: pointer;
+}
+
+.lineup-slot select::-ms-expand {
+  display: none;
 }
 
 .lineup-slot select option,
@@ -1272,17 +1335,6 @@ button.kid-name {
     text-decoration: underline;
     text-underline-offset: 0.12em;
   }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .kid-card .lineup-slot select:not(:disabled):hover,
-  .kid-card .lineup-slot select:not(:disabled):focus-visible,
-  .kid-detail .lineup-slot select:not(:disabled):hover,
-  .kid-detail .lineup-slot select:not(:disabled):focus-visible {
-    background: var(--mark);
-    color: #000;
-  }
-
 }
 
 .draft-host {

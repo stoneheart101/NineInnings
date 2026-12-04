@@ -9,6 +9,22 @@ let stopKey = null
 let onDismiss = null
 let kindNow = ''
 
+export function barActions(row) {
+  if (!row) return row
+  const kids = [...row.children]
+  if (kids.length < 2) return row
+  row.replaceChildren()
+  for (let index = 0; index < kids.length; index += 1) {
+    if (index) {
+      const bar = el('span', 'card-bar', '|')
+      bar.setAttribute('aria-hidden', 'true')
+      row.append(bar)
+    }
+    row.append(kids[index])
+  }
+  return row
+}
+
 export function popupKind() {
   return kindNow
 }
@@ -58,7 +74,7 @@ export function mountPopup(_host, { title, note, actions, content, kind, onClose
     if (action.onClick) button.addEventListener('click', () => action.onClick())
     actionRow.append(button)
   }
-  if (actionRow.childNodes.length) head.append(actionRow)
+  if (actionRow.childNodes.length) head.append(barActions(actionRow))
   box.append(head)
 
   const body = el('div', 'popup-body')

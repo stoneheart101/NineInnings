@@ -1,5 +1,3 @@
-import { clockLabel12 } from './forecast.js'
-
 export function localZone() {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
@@ -250,7 +248,7 @@ export function countdownText(season, dueAt, now = new Date()) {
   const leftLabel = turnLeftLabel(left)
   if (!inWindow(now, season)) {
     const resume = nextWindowStart(now, season)
-    return resume ? `PAUSED UNTIL ${clockLabel12(resume)} · ${leftLabel}` : `PAUSED · ${leftLabel}`
+    return resume ? `PAUSED UNTIL · ${leftLabel}` : `PAUSED · ${leftLabel}`
   }
-  return `${leftLabel} · DUE ${clockLabel12(due)}`
+  return leftLabel
 }

@@ -87,7 +87,14 @@ export function homeStar() {
   const star = document.createElement('span')
   star.className = 'home-star'
   star.setAttribute('aria-hidden', 'true')
-  star.textContent = HOME_STAR
+  const glyph = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  glyph.setAttribute('viewBox', '0 0 20 20')
+  glyph.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  path.setAttribute('fill', 'currentColor')
+  path.setAttribute('d', 'M10 1.1 12.5 7.2 19 7.6 14.2 11.8 15.8 18.2 10 14.8 4.2 18.2 5.8 11.8 1 7.6 7.5 7.2Z')
+  glyph.append(path)
+  star.append(glyph)
   return star
 }
 

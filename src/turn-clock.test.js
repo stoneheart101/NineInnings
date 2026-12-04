@@ -45,14 +45,12 @@ test('the turn timer ticks only inside the window and can be acted on outside it
   assert.equal(inWindow(paused, anyTime), true)
 })
 
-test('the countdown names a pause and the local due time', () => {
+test('the countdown is the time left, with a pause and no clock', () => {
   const due = new Date('2026-06-16T22:30:00.000Z')
   const paused = new Date('2026-06-16T01:00:00.000Z')
-  const text = countdownText(EVENING, due, paused)
-  assert.match(text, /^PAUSED UNTIL /)
-  assert.match(text, /30 MIN$/)
+  assert.equal(countdownText(EVENING, due, paused), 'PAUSED UNTIL · 30 MIN')
   const ticking = new Date('2026-06-16T22:00:00.000Z')
-  assert.match(countdownText(EVENING, due, ticking), /^30 MIN · DUE /)
+  assert.equal(countdownText(EVENING, due, ticking), '30 MIN')
   assert.equal(countdownText(EVENING, due, due), 'TIME IS UP')
   assert.equal(turnLeftLabel(60 * 60 * 1000), '1 HR')
   assert.equal(turnLeftLabel(90 * 60 * 1000), '1 HR 30 MIN')
@@ -66,8 +64,7 @@ test('a stamped countdown keeps the stored due time', () => {
   stampTurn(node, EVENING, due)
   const paused = new Date('2026-06-16T01:00:00.000Z')
   const text = countdownFromStamp(node, paused)
-  assert.match(text, /^PAUSED UNTIL /)
-  assert.match(text, /30 MIN$/)
+  assert.equal(text, 'PAUSED UNTIL · 30 MIN')
   assert.equal(node.dataset.turnDue, due.toISOString())
 })
 

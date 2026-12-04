@@ -9,7 +9,7 @@ import { gameKind, historyPage, narrativeLead, playedGames, playedScore, vsSides
 import { recapClose } from '../recap.js'
 import { practiceStanding, rankStandings } from '../standings.js'
 import { closeDraft, renderDraft } from './draft.js'
-import { closePopup, mountPopup, popupKind } from '../popup.js'
+import { barActions, closePopup, mountPopup, popupKind } from '../popup.js'
 import { sameSeasonName } from '../season-name.js'
 import { lockStatus, nextOfficial } from '../next-game.js'
 import { draftComplete as draftIsComplete, setupRows, shouldAutoStart } from '../setup.js'
@@ -164,6 +164,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     clocks: [],
     clocksFailed: false,
     seenId: '',
+    focusId: '',
     recruitSort: '',
     gamesView: 'all',
     section: chosenSection(section),
@@ -284,6 +285,21 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     else if (visible !== 'draft') presentKid()
     if (visible !== 'draft' && popupKind() === 'turn') closePopup()
     armTurnTick()
+    revealRecruit()
+  }
+
+  function revealRecruit() {
+    const id = state.focusId
+    if (!id) return
+    if (state.section !== 'recruiting') {
+      state.focusId = ''
+      return
+    }
+    if (!state.kids) return
+    const card = host.querySelector(`.recruiting-list [data-kid="${CSS.escape(id)}"]`)
+    state.focusId = ''
+    if (!card) return
+    card.scrollIntoView({ block: 'center', inline: 'nearest' })
   }
 
   function armTurnTick() {
@@ -361,7 +377,14 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         onOpenGame?.(clock.subject_id)
         return
       }
+      const kidId = clock.kind === 'tryout'
+        ? clock.subject_id
+        : (state.bids || []).find((bid) => bid.id === clock.subject_id)?.player_id || ''
       state.section = 'recruiting'
+      if (kidId) {
+        state.seenId = kidId
+        state.focusId = kidId
+      }
       paint()
     }
     const card = linkCard('', open)
@@ -441,6 +464,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     mountPopup(host, {
       title: 'BID',
       note: 'YOU WILL LOSE 1 REP IF YOU BID. YOU WILL LOSE THE BC IF YOU WIN THE BID.',
+      content: el('p', '', 'BIDDING TOO MUCH HURTS YOUR REPUTATION.'),
       actions: [
         ...offer.steps.map((step) => ({
           label: `BID ${step.step}`,
@@ -1341,7 +1365,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     if (note) {
       card.append(head, el('p', '', highBidLine(bid)))
       if (state.bidError && state.bidKid === kid.id) card.append(el('p', 'alert', state.bidError))
-      card.append(el('p', 'card-wait', note))
+      card.append(el('p', 'card-wait high-bid', note))
       return card
     }
     const offer = bidOffer(kid, Number(bid.bottlecap_bid) || 0)
@@ -1351,7 +1375,6 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     actions.append(choose)
     head.append(actions)
     card.append(head, el('p', '', highBidLine(bid)))
-    card.append(el('p', '', 'BIDDING TOO MUCH HURTS YOUR REPUTATION.'))
     if (!coachPrice(kid)) card.append(el('p', 'alert', 'THE PRICE DID NOT LOAD'))
     if (state.bidError && state.bidKid === kid.id) card.append(el('p', 'alert', state.bidError))
     if (offer.why) card.append(el('p', 'why', offer.why))
@@ -1397,6 +1420,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const offered = myPass(kid)?.choice === 'tryout'
     const tone = passed ? 'card kid-card passed' : kid.offer === 'tryout' ? 'card kid-card tryout' : 'card kid-card'
     const card = el('div', tone)
+    card.dataset.kid = kid.id
     if (state.seenId === kid.id) card.classList.add('seen')
     const head = el('div', 'card-head')
     const title = el('span', 'kid-title')
@@ -1446,7 +1470,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         }
       }
     }
-    if (actions.childNodes.length) head.append(actions)
+    if (actions.childNodes.length) head.append(barActions(actions))
     card.append(head, kidStatGrid(kid.base_stats))
     if (kid.flavor) card.append(el('span', '', kid.flavor))
     const brought = perkLine(kid.home_perk)
@@ -1454,7 +1478,6 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     if (!passed && kid.offer && kid.offer !== 'tryout') {
       if (state.bidsFailed) card.append(el('p', 'alert', 'THE BIDS DID NOT LOAD'))
       else if (state.strengthFailed || !coachPrice(kid)) card.append(el('p', 'alert', 'THE PRICE DID NOT LOAD'))
-      else if (!joined && !leading) card.append(el('p', '', 'BIDDING TOO MUCH HURTS YOUR REPUTATION.'))
     }
     if (why.textContent) card.append(why)
     if (passed) card.append(el('p', 'card-wait', 'PASSED'))
@@ -1464,7 +1487,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         : el('p', 'card-wait', tryoutWaitLine(coachesLeft(kid))))
     } else if (bid && kid.offer && kid.offer !== 'tryout') {
       card.append(el('p', '', highBidLine(bid)))
-      card.append(el('p', 'card-wait', leading ? 'YOU HAVE THE HIGH BID' : 'BIDDING IS IN PROGRESS'))
+      card.append(el('p', leading ? 'card-wait high-bid' : 'card-wait', leading ? 'YOU HAVE THE HIGH BID' : 'BIDDING IS IN PROGRESS'))
     }
     if (!passed && kid.offer === 'tryout' && !offered) {
       const clock = myClock('tryout', kid.id)
