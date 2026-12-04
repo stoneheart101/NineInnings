@@ -1,6 +1,16 @@
 // The signed-in menu is DASH, then this coach's team, then the open season.
 // The team tab waits until this coach has created a team.
 // The season tab waits until this coach has started or joined a season.
+// The open season keeps the tab. Nothing open falls back to another season this coach still has.
+// A season that is gone does not keep the tab.
+export function menuSeasonTab({ openSeasonId = '', seasons = [], joining = false, homeId = '' } = {}) {
+  const id = String(openSeasonId || '')
+  const rows = Array.isArray(seasons) ? seasons : []
+  if (id && (joining || rows.some((season) => season.id === id))) return id
+  if (!id) return String(homeId || '')
+  return ''
+}
+
 export function draftIsActive(season, draft) {
   if (season?.status !== 'drafting') return false
   if (!draft) return true

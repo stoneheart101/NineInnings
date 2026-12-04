@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { deskMenu, draftIsActive, gameIdFromRoute, placeFromRoute, seasonIdFromRoute, teamTabs } from './menu.js'
+import { deskMenu, draftIsActive, gameIdFromRoute, menuSeasonTab, placeFromRoute, seasonIdFromRoute, teamTabs } from './menu.js'
 
 const SEASON = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 const TEAM = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
@@ -122,6 +122,15 @@ test('a game leaves the three tabs up and DASH returns to that season', () => {
     assert.equal(menu[1].path, `/teams/${TEAM}`)
     assert.equal(menu[1].label, 'TEAM')
   }
+})
+
+test('a deleted season drops its tab, and no open season uses the one still on the list', () => {
+  const seasons = [{ id: SEASON, name: 'FALL' }]
+  assert.equal(menuSeasonTab({ openSeasonId: SEASON, seasons }), SEASON)
+  assert.equal(menuSeasonTab({ openSeasonId: SEASON, seasons: [], homeId: '' }), '')
+  assert.equal(menuSeasonTab({ openSeasonId: '', seasons, homeId: SEASON }), SEASON)
+  assert.equal(menuSeasonTab({ openSeasonId: '', seasons: [], homeId: '' }), '')
+  assert.equal(menuSeasonTab({ openSeasonId: SEASON, seasons: [], joining: true }), SEASON)
 })
 
 test('routes name the place and the season', () => {

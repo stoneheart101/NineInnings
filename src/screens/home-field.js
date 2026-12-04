@@ -19,7 +19,7 @@ function seasonOf(team) {
   return season || null
 }
 
-export function renderHomeField(prompt, { teamId, setTeam, onDesk, onOpen }) {
+export function renderHomeField(prompt, { teamId, setTeam, onDesk, onLeave, onOpen }) {
   const token = String(Math.random())
   prompt.dataset.paint = token
   const state = {
@@ -50,12 +50,15 @@ export function renderHomeField(prompt, { teamId, setTeam, onDesk, onOpen }) {
       prompt.append(contentSkeleton())
       return
     }
-    if (state.missing || !state.team) {
+    if (state.missing) {
+      onLeave?.(state.team?.season_id || '')
+      return
+    }
+    if (!state.team) {
       setTeam?.(null)
       onDesk?.({ seasonId: '', teamId: '' })
-      box.append(el('p', '', 'THAT TEAM IS NOT HERE'))
       if (state.error) box.append(el('p', 'alert', state.error))
-      prompt.append(box)
+      if (box.childNodes.length) prompt.append(box)
       return
     }
     if (!state.mine) {

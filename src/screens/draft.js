@@ -33,7 +33,7 @@ export function closeDraft() {
   supabase.removeChannel(current)
 }
 
-export function renderDraft(prompt, { seasonId, setTeam, onDesk, heading = true }) {
+export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, heading = true }) {
   closeDraft()
   const token = String(Math.random())
   prompt.dataset.paint = token
@@ -72,6 +72,10 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, heading = true 
       prompt.append(contentSkeleton())
       return
     }
+    if (state.missing) {
+      onLeave?.(seasonId)
+      return
+    }
     const mine = state.teams.find((team) => team.coach_id === state.userId)
     if (mine && state.season) {
       setTeam?.({
@@ -91,10 +95,9 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, heading = true 
       drafting: draftIsActive(state.season, state.draft),
       draftKnown: Boolean(state.season),
     })
-    if (state.missing || !state.season) {
-      box.append(el('p', '', 'THAT SEASON IS NOT HERE'))
+    if (!state.season) {
       if (state.error) box.append(el('p', 'alert', state.error))
-      prompt.append(box)
+      if (box.childNodes.length) prompt.append(box)
       state.detailId = ''
       if (popupKind() === 'kid') closePopup()
       return

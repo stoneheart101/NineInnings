@@ -9,6 +9,7 @@ import { teamTabRow } from '../team-tabs.js'
 import { nameClass, perkHelp, perkLine } from '../home-perk.js'
 import { KID_STATS, kidNameButton, markSeenCard, showKidPopup } from '../kid-details.js'
 import { sortedByStat, statSortRow } from '../stat-sort.js'
+import { choiceLabel } from '../lineup-pick.js'
 
 const SLOTS = [
   [1, 'MOUND'],
@@ -52,7 +53,7 @@ export function closeTeam() {
   supabase.removeChannel(current)
 }
 
-export function renderTeam(prompt, { teamId, setTeam, onDesk, onOpen }) {
+export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen }) {
   closeTeam()
   const token = String(Math.random())
   prompt.dataset.paint = token
@@ -109,12 +110,15 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onOpen }) {
       prompt.append(contentSkeleton())
       return
     }
-    if (state.missing || !state.team) {
+    if (state.missing) {
+      onLeave?.(state.team?.season_id || '')
+      return
+    }
+    if (!state.team) {
       setTeam?.(null)
       onDesk?.({ seasonId: '', teamId: '' })
-      box.append(el('p', '', 'THAT TEAM IS NOT HERE'))
       if (state.error) box.append(el('p', 'alert', state.error))
-      prompt.append(box)
+      if (box.childNodes.length) prompt.append(box)
       state.detailId = ''
       if (popupKind() === 'kid') closePopup()
       return
@@ -308,9 +312,10 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onOpen }) {
     for (const [slot, label] of SLOTS) {
       const option = document.createElement('option')
       option.value = String(slot)
-      option.textContent = label
       const holder = state.lineup[slot]
-      if (holder && holder !== kid.id) option.className = 'taken'
+      const taken = Boolean(holder && holder !== kid.id)
+      option.textContent = choiceLabel(label, taken)
+      if (taken) option.className = 'taken'
       select.append(option)
     }
     const current = slotFor(kid.id)
@@ -343,9 +348,10 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onOpen }) {
     for (let spot = 1; spot <= 9; spot += 1) {
       const option = document.createElement('option')
       option.value = String(spot)
-      option.textContent = String(spot)
       const holder = state.order[spot]
-      if (holder && holder !== kid.id) option.className = 'taken'
+      const taken = Boolean(holder && holder !== kid.id)
+      option.textContent = choiceLabel(spot, taken)
+      if (taken) option.className = 'taken'
       select.append(option)
     }
     const current = playing ? orderFor(kid.id) : 0

@@ -165,7 +165,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
   function leaveSeason() {
     if (state.left) return
     state.left = true
-    onLeave?.()
+    onLeave?.(seasonId)
   }
 
   function paint() {
@@ -178,7 +178,12 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       host.append(contentSkeleton())
       return
     }
-    const season = !state.missing ? state.season : null
+    if (state.missing) {
+      if (keptDraft) closeDraft()
+      leaveSeason()
+      return
+    }
+    const season = state.season
     const myTeam = season ? state.teams.find((team) => team.coach_id === state.userId) : null
     const commissioner = Boolean(season && season.commissioner_id === state.userId)
     if (season && !canEnterSeason({ status: season.status, hasTeam: Boolean(myTeam), commissioner })) {
@@ -211,10 +216,9 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       forming: Boolean(season && season.status === 'forming'),
       section: visible,
     })
-    if (state.missing || !state.season) {
+    if (!state.season) {
       if (keptDraft) closeDraft()
       const box = el('div', 'choices')
-      box.append(el('p', '', 'THAT SEASON IS NOT HERE'))
       if (state.error) box.append(el('p', 'alert', state.error))
       host.append(box)
       state.detailId = ''
@@ -248,13 +252,15 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       }
       if (state.boardError && !recruitShown()) box.append(el('p', 'alert', state.boardError))
     } else {
-      box.append(subtabs(visible, draftingNow))
-      if (visible === 'details') box.append(detailsBlock())
-      else if (visible === 'pool') box.append(poolBlock())
-      else if (visible === 'draft') box.append(keptDraft || draftBlock())
-      else if (visible === 'recruiting') box.append(recruitingBlock())
-      else box.append(scheduleBlock())
+      const frame = el('div', 'section-frame')
+      frame.append(subtabs(visible, draftingNow))
+      if (visible === 'details') frame.append(detailsBlock())
+      else if (visible === 'pool') frame.append(poolBlock())
+      else if (visible === 'draft') frame.append(keptDraft || draftBlock())
+      else if (visible === 'recruiting') frame.append(recruitingBlock())
+      else frame.append(scheduleBlock())
       if (visible !== 'draft') closeDraft()
+      box.append(frame)
     }
 
     if (state.error) box.append(el('p', 'alert', state.error))
@@ -354,7 +360,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       startError: season.start_error || state.playError || '',
     })
     if (!rows.length) return null
-    const wrap = el('div', 'played-list')
+    const wrap = el('div', 'played-list setup-list')
     wrap.append(el('p', 'section', 'SET UP'))
     for (const row of rows) wrap.append(setupCard(row))
     return wrap
@@ -816,6 +822,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       seasonId,
       setTeam,
       heading: false,
+      onLeave,
       onDesk: (ctx) => {
         if (ctx?.draftKnown && ctx.drafting === false && !state.draftClosed) {
           state.draftClosed = true
@@ -1392,7 +1399,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     }
     state.confirmDelete = false
     closePopup()
-    onLeave?.()
+    leaveSeason()
   }
 
   async function onPlay() {

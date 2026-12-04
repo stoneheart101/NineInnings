@@ -14,7 +14,7 @@ import { closePopup } from './popup.js'
 import { openSeasonPopup } from './open-season.js'
 import { openJoinPopup } from './join-season.js'
 import { routeFromHash } from './router.js'
-import { deskMenu, gameIdFromRoute, placeFromRoute, seasonIdFromRoute } from './menu.js'
+import { deskMenu, gameIdFromRoute, menuSeasonTab, placeFromRoute, seasonIdFromRoute } from './menu.js'
 import { joinableSeasons, ownedSeasonId, seasonsForCoach } from './coach-home.js'
 import { supabase } from './supabase.js'
 
@@ -122,6 +122,26 @@ function setTeam(info) {
   if (coachName) applyTabs()
 }
 
+function leaveToDash(seasonId) {
+  const route = routeFromHash(window.location.hash)
+  const gone = seasonId || seasonIdFromRoute(route) || rememberedSeasonId
+  if (gone && Array.isArray(coachSeasons)) {
+    coachSeasons = coachSeasons.filter((season) => season.id !== gone)
+  }
+  if (gone && formingSeasonId === gone) assignForming('', false)
+  if (gone && draftingSeasonId === gone) assignDrafting('', false)
+  rememberedSeasonId = ''
+  rememberedTeamId = ''
+  openSeasonLabel = ''
+  nextSection = ''
+  menuSection = ''
+  headerTeamName = ''
+  setTeam(null)
+  applyTabs()
+  go('/seasons')
+  refreshSeasons()
+}
+
 function applyTabs() {
   if (!coachName) return
   const route = routeFromHash(window.location.hash)
@@ -130,21 +150,24 @@ function applyTabs() {
   if (place === 'list') menuSection = ''
   const section = place === 'draft' ? 'draft' : place === 'recruiting' ? 'recruiting' : place === 'seasons' ? (nextSection || menuSection || 'dashboard') : ''
   const joining = openSeasonId !== '' && openSeasonId === formingSeasonId && forming
-  const listed = Boolean(openSeasonId && (coachSeasons || []).some((season) => season.id === openSeasonId))
-  const homeId = ownedSeasonId(coachSeasons)
-  const seasonTabId = openSeasonId && (listed || joining) ? openSeasonId : (!openSeasonId ? homeId : '')
+  const seasonTabId = menuSeasonTab({
+    openSeasonId,
+    seasons: coachSeasons || [],
+    joining,
+    homeId: ownedSeasonId(coachSeasons),
+  })
   const seasonRow = (coachSeasons || []).find((season) => season.id === seasonTabId)
   const seasonName = seasonRow?.name || (seasonTabId && seasonTabId === rememberedSeasonId ? openSeasonLabel : '')
   const items = deskMenu({
-    openSeasonId: seasonTabId || openSeasonId,
-    teamId: teamIdFor(route),
+    openSeasonId: seasonTabId,
+    teamId: seasonTabId ? teamIdFor(route) : '',
     place,
     section,
     seasonName,
     teamName: headerTeamName,
     showSeason: Boolean(seasonTabId),
-    drafting: openSeasonId !== '' && openSeasonId === draftingSeasonId && drafting,
-    forming: joining,
+    drafting: seasonTabId !== '' && seasonTabId === draftingSeasonId && drafting,
+    forming: seasonTabId !== '' && seasonTabId === formingSeasonId && forming,
   })
   setTabs(items.map((item) => ({
     label: item.label,
@@ -283,9 +306,8 @@ function renderDesk() {
       onOpenGame: (id) => go(`/games/${id}`),
       onOpenReport: (id) => go(`/games/${id}/report`),
       onOpenTeam: (id) => go(`/teams/${id}`),
-      onLeave: () => {
-        setTeam(null)
-        go('/seasons')
+      onLeave: (seasonId) => {
+        leaveToDash(seasonId)
       },
       setTeam,
       onDesk,
@@ -309,6 +331,7 @@ function renderDesk() {
       teamId,
       setTeam,
       onDesk,
+      onLeave: (seasonId) => leaveToDash(seasonId),
       onOpen(tab) {
         openTeamTab(teamId, tab)
       },
@@ -321,6 +344,7 @@ function renderDesk() {
       teamId,
       setTeam,
       onDesk,
+      onLeave: (seasonId) => leaveToDash(seasonId),
       onOpen(tab) {
         openTeamTab(teamId, tab)
       },
@@ -333,6 +357,7 @@ function renderDesk() {
       teamId,
       setTeam,
       onDesk,
+      onLeave: (seasonId) => leaveToDash(seasonId),
       onOpen(tab) {
         openTeamTab(teamId, tab)
       },

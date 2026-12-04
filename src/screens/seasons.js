@@ -116,7 +116,7 @@ export function renderSeasons(prompt, { seasonId, section, onOpen, onOpenSeason,
     const links = dashHomeLinks(state.seasons, state.userId, state.teamSeasonIds, { joins: !state.teamsFailed })
     const wrap = el('div', 'home-links')
     for (const link of links) {
-      const button = el('button', 'edge', link.label)
+      const button = el('button', '', link.label)
       button.type = 'button'
       button.addEventListener('click', () => {
         if (link.kind === 'join') onOpen?.(link.seasonId)

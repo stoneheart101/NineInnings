@@ -604,6 +604,25 @@ input.num {
   margin-top: 0;
 }
 
+.setup-list .card-head {
+  align-items: flex-start;
+}
+
+.setup-list .card-actions {
+  flex: 0 0 auto;
+}
+
+.setup-list .name-team label {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+}
+
+.setup-list .name-team input {
+  width: 100%;
+}
+
 .standings-list {
   display: grid;
   gap: clamp(7px, 1.2vw, 12px);
@@ -752,6 +771,15 @@ input.num {
   justify-items: end;
 }
 
+.home-links {
+  justify-items: stretch;
+}
+
+.home-links button {
+  width: 100%;
+  text-align: left;
+}
+
 .play-link > p {
   max-width: 100%;
   text-align: right;
@@ -788,6 +816,12 @@ button.edge {
   color: var(--mark);
 }
 
+.section-frame {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
 .subtabs {
   display: flex;
   flex-wrap: wrap;
@@ -795,8 +829,13 @@ button.edge {
   justify-content: flex-start;
   gap: 2px 12px;
   width: 100%;
-  margin: 0.5em 0 0;
+  margin: 0;
+  padding: 0.35em 0 0.15em;
   border-bottom: 2px solid var(--mark);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #000;
 }
 
 .subtabs + .details,
@@ -1222,6 +1261,10 @@ button.kid-name {
 }
 
 @media (pointer: coarse) {
+  .setup-list .name-team input {
+    min-height: 44px;
+  }
+
   .days label {
     min-height: 44px;
     align-items: center;
