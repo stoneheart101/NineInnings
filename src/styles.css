@@ -1114,16 +1114,39 @@ span.home-star {
   width: 100%;
 }
 
+.tape-picks {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  justify-items: start;
+}
+
+.tape-money {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tape-unit {
+  line-height: 1;
+}
+
 .tape-box,
 .tape-pick {
   width: min(100%, 40rem);
-  background: transparent;
-  color: inherit;
+  background: #000;
+  color: var(--ink);
+  color-scheme: dark;
   border: 0;
   border-bottom: 2px solid currentColor;
   font: inherit;
   font-size: max(16px, 1em);
   padding: 0 4px;
+}
+
+.tape-pick option {
+  background: #000;
+  color: #f2f2f2;
 }
 
 .tape-box {
@@ -1354,6 +1377,35 @@ button.kid-name {
   margin-top: 8px;
 }
 
+.clipboard {
+  display: grid;
+  gap: 0.15em;
+  width: 100%;
+  margin-top: 0.6em;
+}
+
+.clipboard .section,
+.clipboard-label {
+  margin: 0.45em 0 0;
+}
+
+.clipboard-label {
+  color: var(--mark);
+}
+
+.team-kids {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.team-kid {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
 .lineup-slot select,
 .shelf-buy select {
   font-size: max(16px, 1em);
@@ -1480,7 +1532,9 @@ button.kid-name {
   }
 
   .lineup-slot select,
-  .shelf-buy select {
+  .shelf-buy select,
+  .tape-pick,
+  .tape-money input {
     min-height: 44px;
   }
 }

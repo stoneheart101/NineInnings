@@ -1,3 +1,4 @@
+import { clipboardShell, paintClipboard } from './clipboard.js'
 import { homeStar } from './home-perk.js'
 import { closePopup, mountPopup, popupKind, replacePopupBody } from './popup.js'
 import { statColor } from './stat-color.js'
@@ -190,7 +191,23 @@ export function kidDetailBody({ stats, sex, perk, help, position, played, played
   }
   body.append(kidDetailBars(stats))
   if (position) body.append(position)
+  body.append(clipboardShell())
   return body
+}
+
+function requestClipboard(id) {
+  if (!id) {
+    const host = document.querySelector('.popup .clipboard')
+    if (host) paintClipboard(host, { rows: [] })
+    return
+  }
+  import('./clipboard-load.js')
+    .then((mod) => mod.loadKidClipboard(id))
+    .catch(() => {
+      const popup = document.querySelector('.popup')
+      const host = popup?.dataset.kidId === id ? popup.querySelector('.clipboard') : null
+      if (host) paintClipboard(host, { failed: true })
+    })
 }
 
 export function markSeenCard(root, card) {
@@ -236,6 +253,7 @@ export function showKidPopup({ id, name, stats, sex, perk, help, homeHelp, posit
     open.setAttribute('aria-label', title)
     markKidTitle(helped)
     replacePopupBody(body())
+    requestClipboard(id)
     return
   }
   quietClose = true
@@ -253,6 +271,7 @@ export function showKidPopup({ id, name, stats, sex, perk, help, homeHelp, posit
     const opened = document.querySelector('.popup')
     if (opened && id) opened.dataset.kidId = id
     markKidTitle(helped)
+    requestClipboard(id)
   } finally {
     quietClose = false
   }

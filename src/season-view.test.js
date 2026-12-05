@@ -29,17 +29,17 @@ test('a joined active season shows games and the board', () => {
 test('schedule sits to the left of details', () => {
   assert.deepEqual(
     seasonSubtabs({ pool: true, recruiting: true }).map((tab) => tab[0]),
-    ['pool', 'recruiting', 'schedule', 'details'],
+    ['pool', 'recruiting', 'schedule', 'teams', 'details'],
   )
   assert.deepEqual(
     seasonSubtabs({ drafting: true, pool: true, recruiting: true }).map((tab) => tab[0]),
-    ['recruiting', 'draft', 'details'],
+    ['recruiting', 'draft', 'teams', 'details'],
   )
   assert.deepEqual(
     seasonSubtabs({ forming: true, pool: true, recruiting: true }).map((tab) => tab[0]),
-    ['pool', 'recruiting', 'details'],
+    ['pool', 'recruiting', 'teams', 'details'],
   )
-  assert.deepEqual(seasonSubtabs({}).map((tab) => tab[1]), ['SCHEDULE', 'DETAILS'])
+  assert.deepEqual(seasonSubtabs({}).map((tab) => tab[1]), ['SCHEDULE', 'TEAMS', 'DETAILS'])
 })
 
 test('a season you have not joined stays closed', () => {

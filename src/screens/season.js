@@ -26,6 +26,7 @@ import { placeLine, rewardLine, rewardVersions, rewardsReady, scheduleWinLines, 
 import { nameClass, perkHelp, perkLine, withHomeStar } from '../home-perk.js'
 import { CLUB_NAME_ERROR, CLUB_NAME_LIMIT, cleanClubName, clubNameOk } from '../club-name.js'
 import { kidNameButton, markSeenCard, showKidPopup } from '../kid-details.js'
+import { teamBoards } from '../teams-board.js'
 import { filterBar, sortedByStat, statSortRow } from '../stat-sort.js'
 import { contentSkeleton } from '../skeleton.js'
 
@@ -97,8 +98,8 @@ function roundsValue(rounds) {
 }
 
 function chosenSection(section) {
-  if (section === 'dashboard' || section === 'schedule' || section === 'pool' || section === 'draft' || section === 'recruiting') return section
-  if (section === 'details' || section === 'season' || section === 'teams') return 'details'
+  if (section === 'dashboard' || section === 'schedule' || section === 'pool' || section === 'draft' || section === 'recruiting' || section === 'teams') return section
+  if (section === 'details' || section === 'season') return 'details'
   return ''
 }
 
@@ -169,6 +170,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     clocksFailed: false,
     seenId: '',
     focusId: '',
+    openTeams: {},
     recruitSort: '',
     gamesView: 'all',
     section: chosenSection(section),
@@ -273,6 +275,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       const frame = el('div', 'section-frame')
       frame.append(subtabs(visible, draftingNow))
       if (visible === 'details') frame.append(detailsBlock())
+      else if (visible === 'teams') frame.append(teamsBlock())
       else if (visible === 'pool') frame.append(poolBlock())
       else if (visible === 'draft') frame.append(keptDraft || draftBlock())
       else if (visible === 'recruiting') frame.append(recruitingBlock())
@@ -1017,6 +1020,53 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const detail = bits.filter(Boolean).join(' · ')
     card.append(head, el('p', '', detail))
     return card
+  }
+
+  function teamsBlock() {
+    const wrap = el('div', 'season-panel')
+    const boards = teamBoards(state.teams, state.kids)
+    if (!boards.length) {
+      wrap.append(el('p', '', 'NO TEAMS YET'))
+      return wrap
+    }
+    for (const team of boards) {
+      const open = Boolean(state.openTeams[team.id])
+      const card = el('div', 'card')
+      const head = el('div', 'card-head')
+      head.append(el('span', 'card-title', team.name))
+      const toggle = el('button', '', open ? 'HIDE' : 'KIDS')
+      toggle.type = 'button'
+      toggle.addEventListener('click', () => {
+        state.openTeams[team.id] = !open
+        paint()
+      })
+      const actions = el('div', 'card-actions')
+      actions.append(toggle)
+      head.append(actions)
+      card.append(head)
+      if (open) {
+        if (!team.kids.length) {
+          card.append(el('p', '', 'NO KIDS YET'))
+        } else {
+          const list = el('div', 'team-kids')
+          for (const kid of team.kids) {
+            const row = el('div', 'team-kid')
+            const title = el('span', 'kid-title')
+            title.append(withHomeStar(kidNameButton(kid.name, nameClass(kid.homePerk), () => {
+              state.seenId = kid.id
+              state.detailId = kid.id
+              markSeenCard(host, card)
+              presentKid()
+            }), kid.homePerk))
+            row.append(title, kidStatGrid(kid.stats))
+            list.append(row)
+          }
+          card.append(list)
+        }
+      }
+      wrap.append(card)
+    }
+    return wrap
   }
 
   function poolKids() {

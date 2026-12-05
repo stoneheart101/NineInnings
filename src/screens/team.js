@@ -3,6 +3,7 @@ import { contentSkeleton } from '../skeleton.js'
 import { fetchHeld } from '../held-purse.js'
 import { kidStatGrid } from '../stat-color.js'
 import { barActions, closePopup, mountPopup, popupKind } from '../popup.js'
+import { tradeClubs, tradeKids } from '../trade-form.js'
 import { kidInTrade } from '../voicemail.js'
 import { WHY } from '../why.js'
 import { hideToast, showToast } from '../toast.js'
@@ -79,6 +80,8 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
     trades: [],
     tradeKid: '',
     tradeOthers: [],
+    tradeClubs: [],
+    tradeCoach: '',
     tradePick: '',
     tradeCaps: '0',
     tradeSide: '',
@@ -317,28 +320,55 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
     const caps = capAmount()
     const sending = state.tradeSide === 'from' && caps > 0
     const cannotPay = sending && caps > Number(state.team?.bottlecaps || 0)
-    const noKids = !state.tradeLoading && state.tradeOthers.length === 0
+    const clubs = state.tradeClubs
+    const coach = clubs.find((item) => item.coachId === state.tradeCoach) || null
+    const kids = tradeKids(state.tradeOthers, coach?.teamId, state.trades)
+    const noClubs = !state.tradeLoading && clubs.length === 0
+    const noKids = Boolean(coach) && !state.tradeLoading && kids.length === 0
+    const needCoach = !state.tradeLoading && !noClubs && !coach
+    const needKid = Boolean(coach) && !noKids && !kids.some((item) => item.id === state.tradePick)
     const needSide = caps > 0 && state.tradeSide !== 'from' && state.tradeSide !== 'to'
-    const content = el('div')
+    const content = el('div', 'tape-picks')
+    const coachPick = document.createElement('select')
+    coachPick.className = 'tape-pick'
+    const coachBlank = document.createElement('option')
+    coachBlank.value = ''
+    coachBlank.textContent = 'CHOOSE A COACH'
+    coachPick.append(coachBlank)
+    for (const club of clubs) {
+      const option = document.createElement('option')
+      option.value = club.coachId
+      option.textContent = club.label
+      coachPick.append(option)
+    }
+    coachPick.value = coach ? coach.coachId : ''
+    coachPick.disabled = state.busy || state.tradeLoading || noClubs
+    coachPick.addEventListener('change', () => {
+      state.tradeCoach = coachPick.value
+      state.tradePick = ''
+      state.tradeError = ''
+      paint()
+    })
     const pick = document.createElement('select')
     pick.className = 'tape-pick'
     const blank = document.createElement('option')
     blank.value = ''
     blank.textContent = 'CHOOSE A KID'
     pick.append(blank)
-    for (const other of state.tradeOthers) {
+    for (const other of kids) {
       const option = document.createElement('option')
       option.value = other.id
-      option.textContent = `${other.name} — ${other.team}`.toUpperCase()
+      option.textContent = other.label
       pick.append(option)
     }
-    pick.value = state.tradeOthers.some((other) => other.id === state.tradePick) ? state.tradePick : ''
-    pick.disabled = state.busy || state.tradeLoading
+    pick.value = kids.some((other) => other.id === state.tradePick) ? state.tradePick : ''
+    pick.disabled = state.busy || state.tradeLoading || !coach || noKids
     pick.addEventListener('change', () => {
       state.tradePick = pick.value
       state.tradeError = ''
       paint()
     })
+    const money = el('label', 'tape-money')
     const capsField = document.createElement('input')
     capsField.type = 'number'
     capsField.min = '0'
@@ -347,10 +377,11 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
     capsField.inputMode = 'numeric'
     capsField.value = state.tradeCaps
     capsField.disabled = state.busy
-    capsField.setAttribute('aria-label', 'BOTTLECAPS')
+    capsField.setAttribute('aria-label', 'BC')
     capsField.addEventListener('input', () => {
       state.tradeCaps = capsField.value
     })
+    money.append(capsField, el('span', 'tape-unit', 'BC'))
     const withKid = el('button', state.tradeSide === 'from' ? 'tape-coach on' : 'tape-coach', 'SEND THEM WITH YOUR KID')
     withKid.type = 'button'
     withKid.disabled = state.busy
@@ -367,11 +398,15 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
       state.tradeError = ''
       paint()
     })
-    content.append(pick, capsField, withKid, ask)
+    content.append(coachPick, pick, money, withKid, ask)
+    content.append(el('p', '', 'THE NUMBER IS BC.'))
     content.append(el('p', '', 'THEY HAVE A TURN TO ANSWER. IF THE TIME RUNS OUT, THE TRADE IS OFF.'))
     content.append(el('p', '', 'A LOCKED KID CAN STILL BE OFFERED. THE SWAP WAITS UNTIL BOTH KIDS ARE OFF A CARD.'))
-    if (state.tradeLoading) content.append(el('p', '', 'CHOOSE A KID'))
-    if (noKids) content.append(el('p', 'why', 'NO ONE TO TRADE WITH'))
+    if (state.tradeLoading) content.append(el('p', '', 'CHOOSE A COACH'))
+    if (noClubs) content.append(el('p', 'why', 'NO ONE TO TRADE WITH'))
+    if (needCoach) content.append(el('p', 'why', 'CHOOSE A COACH'))
+    if (noKids) content.append(el('p', 'why', 'NO KIDS TO TRADE'))
+    if (needKid) content.append(el('p', 'why', 'CHOOSE A KID'))
     if (cannotPay) content.append(el('p', 'why', 'CANNOT PAY THE BOTTLECAPS'))
     if (needSide) content.append(el('p', 'why', 'PICK WHO SENDS THE BOTTLECAPS'))
     if (state.tradeError) content.append(el('p', 'alert', state.tradeError))
@@ -383,7 +418,7 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
       actions: [
         {
           label: 'OFFER',
-          disabled: state.busy || state.tradeLoading || noKids || cannotPay || needSide || !pick.value,
+          disabled: state.busy || state.tradeLoading || noClubs || noKids || needCoach || needKid || cannotPay || needSide || !pick.value,
           onClick: () => onOffer(),
         },
         {
@@ -409,10 +444,12 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
     state.confirmKid = ''
     state.detailId = ''
     state.tradePick = ''
+    state.tradeCoach = ''
     state.tradeCaps = '0'
     state.tradeSide = ''
     state.tradeError = ''
     state.tradeOthers = []
+    state.tradeClubs = []
     state.tradeLoading = true
     paint()
     const [players, teams] = await Promise.all([
@@ -431,18 +468,26 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
     if (players.error || teams.error) {
       state.tradeError = ((players.error || teams.error).message || 'THE KIDS DID NOT LOAD.').toUpperCase()
       state.tradeOthers = []
+      state.tradeClubs = []
     } else {
-      const clubs = new Map((teams.data || [])
-        .filter((team) => team.coach_id && team.id !== state.team.id)
-        .map((team) => [team.id, team.name]))
+      const coachIds = [...new Set((teams.data || []).map((team) => team.coach_id).filter(Boolean))]
+      const profiles = coachIds.length
+        ? await supabase.from('profiles').select('id, coach_name').in('id', coachIds)
+        : { data: [], error: null }
+      if (dropped() || state.tradeKid !== kid.id) return
+      const names = {}
+      if (!profiles.error) {
+        for (const row of profiles.data || []) names[row.id] = row.coach_name
+      }
+      state.tradeClubs = tradeClubs(teams.data, names, state.team.id)
+      const clubIds = new Set(state.tradeClubs.map((club) => club.teamId))
       state.tradeOthers = (players.data || [])
-        .filter((player) => clubs.has(player.team_id) && !kidInTrade(state.trades, player.id))
+        .filter((player) => clubIds.has(player.team_id))
         .map((player) => ({
           id: player.id,
+          teamId: player.team_id,
           name: [player.given_name, player.family_name].filter(Boolean).join(' ') || 'KID',
-          team: clubs.get(player.team_id) || 'TEAM',
         }))
-        .sort((left, right) => left.team.localeCompare(right.team) || left.name.localeCompare(right.name))
     }
     paint()
   }
