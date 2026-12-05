@@ -142,6 +142,32 @@ body {
   max-width: 100%;
 }
 
+.user-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1ch;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.mail-bell {
+  flex: 0 0 auto;
+  padding: 0;
+  line-height: 0;
+  color: #ffe14a;
+}
+
+.mail-bell svg {
+  display: block;
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.mail-bell[hidden] {
+  display: none;
+}
+
 .coach-toggle {
   display: block;
   max-width: 100%;
@@ -245,7 +271,8 @@ body {
 .subtabs button.on,
 .sort-row button.on,
 .filter-row button.on,
-.coach-season.on {
+.coach-season.on,
+.tape-coach.on {
   background: var(--mark);
   color: #000;
 }
@@ -380,10 +407,22 @@ select:focus-visible {
     padding: 8px 10px;
   }
 
-  .coach-toggle {
+  .coach-toggle,
+  .mail-bell {
     min-height: 44px;
     min-width: 44px;
     padding: 0 0 8px;
+  }
+
+  .mail-bell {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .mail-bell[hidden] {
+    display: none;
   }
 }
 
@@ -709,7 +748,7 @@ input.num {
   overscroll-behavior-x: contain;
   border-top: 1px solid #d0d0d0;
   border-left: 1px solid #d0d0d0;
-  font-size: 0.82em;
+  font-size: 1em;
 }
 
 .standings-grid {
@@ -726,12 +765,10 @@ input.num {
 
 .stat-grid {
   grid-template-columns: minmax(0, 1.6fr) repeat(var(--stat-cols, 7), minmax(0, 1fr));
-  font-size: min(0.82em, calc((100cqi / (var(--stat-cols, 7) + 5) - 1px) / 3.4));
 }
 
 .career-grid {
   grid-template-columns: repeat(var(--career-cols, 9), minmax(0, 1fr));
-  font-size: min(0.82em, calc((100cqi / var(--career-cols, 9) - 2px) / 4.3));
 }
 
 .score-grid > span,
@@ -1060,10 +1097,38 @@ span.home-star {
   width: 100%;
 }
 
-.turn-left {
+.turn-left,
+.tape-expiry {
   width: 100%;
   margin: 0.15em 0 0;
   color: var(--mark);
+}
+
+.tape-expiry {
+  text-align: right;
+}
+
+.tape-list {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+}
+
+.tape-box,
+.tape-pick {
+  width: min(100%, 40rem);
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-bottom: 2px solid currentColor;
+  font: inherit;
+  font-size: max(16px, 1em);
+  padding: 0 4px;
+}
+
+.tape-box {
+  min-height: 4.5em;
+  resize: vertical;
 }
 
 .window-clock {
@@ -1358,9 +1423,15 @@ button.kid-name {
 @media (max-width: 799px) {
   .card .card-head button:not(:disabled),
   .card .card-head a,
-  .card a {
+  .card a,
+  .card .card-pickers select,
+  .card button.kid-name {
     text-decoration: underline;
     text-underline-offset: 0.12em;
+  }
+
+  .card .card-bar {
+    text-decoration: none;
   }
 }
 

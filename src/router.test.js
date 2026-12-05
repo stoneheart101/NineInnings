@@ -16,6 +16,8 @@ test('the recruiting board is a season route', () => {
   assert.equal(routeFromHash(`#/seasons/${SEASON}/recruiting`), `/seasons/${SEASON}/recruiting`)
   assert.equal(routeFromHash(`#/seasons/${SEASON}`), `/seasons/${SEASON}`)
   assert.equal(routeFromHash(`#/seasons/${SEASON}/recruiting/extra`), '/')
+  assert.equal(routeFromHash(`#/seasons/${SEASON}/messages`), `/seasons/${SEASON}/messages`)
+  assert.equal(routeFromHash(`#/seasons/${SEASON}/messages/extra`), '/')
 })
 
 test('a finished game keeps a report route beside the matchup', () => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { boxCsv, boxScore, csvFileName, usedGroups } from './box.js'
+import { battingTotal, boxCsv, boxScore, csvFileName, teamDoublePlays, usedGroups } from './box.js'
 import { scoreNumberClass, scoreTone } from './summary.js'
 
 const AWAY = 'away-team'
@@ -91,6 +91,7 @@ test('the export lists the score grid and each stat grid', () => {
     'BATTING',
     ',G,AB,H,R,RBI,BB,K,AVG,OBP',
     'Sam,1,4,2,2,1,1,0,.500,.600',
+    'TOTAL,1,4,2,2,1,1,0,.500,.600',
     'PITCHING',
     ',IP,H,R,ER,BB,K,ERA',
     'Sam,0.2,-,-,-,-,-,-',
@@ -99,6 +100,7 @@ test('the export lists the score grid and each stat grid', () => {
     'BATTING',
     ',G,AB,H,R,RBI,BB,K,AVG,OBP',
     'Pat,1,3,1,1,0,0,1,.333,.333',
+    'TOTAL,1,3,1,1,0,0,1,.333,.333',
     '',
   ].join('\n'))
   game.lines[0].h = '1'
@@ -127,10 +129,32 @@ test('a detailed line separates pitching and defense and keeps the team left on 
   assert.equal(box.groups[0].pitching[0].era, '9.00')
   assert.equal(box.groups[0].pitching[0].h, 5)
   assert.equal(box.groups[1].defense[0].po, 2)
+  assert.equal(box.groups[0].defenseTotal.dp, 0)
+  assert.equal(box.groups[1].defenseTotal.dp, 0)
+  assert.equal(box.groups[0].battingTotal.g, 1)
+  assert.equal(box.groups[0].battingTotal.h, 2)
+  game.home.dp = 1
+  assert.equal(boxScore(game).groups[1].defenseTotal.dp, 1)
   assert.equal(boxCsv(game).includes(',1,9,R,H,E,LOB'), true)
   assert.equal(boxCsv(game).includes('DEFENSE'), true)
   assert.equal(boxCsv(game).includes('TOTAL,1,2,1,0'), true)
   assert.equal(boxCsv(game).includes('Sam,2,5,3,2,1,4,9.00'), true)
+})
+
+test('a team double play is the event, and the batting total is one game', () => {
+  assert.equal(teamDoublePlays([{ dp: 1 }, { dp: 1 }, { dp: 1 }], null), 1)
+  assert.equal(teamDoublePlays([{ dp: 3 }, { dp: 3 }, { dp: 3 }], 2), 2)
+  const rows = [
+    { team_id: 'west', ab: 3, h: 1, r: 1, rbi: 0, bb: 0, k: 1 },
+    { team_id: 'west', ab: 4, h: 2, r: 0, rbi: 2, bb: 1, k: 0 },
+  ]
+  const total = battingTotal(rows, 'west')
+  assert.equal(total.g, 1)
+  assert.equal(total.ab, 7)
+  assert.equal(total.h, 3)
+  assert.equal(total.rbi, 2)
+  assert.equal(total.avg, '.429')
+  assert.equal(total.obp, '.500')
 })
 
 test('a game with no packed items has no used list', () => {

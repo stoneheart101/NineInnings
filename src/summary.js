@@ -223,7 +223,8 @@ export function scoreNodes(result, myTeamId = '', onKid, leadIds) {
     const head = tone ? `section ${tone}` : 'section'
     nodes.push(el('p', head, group.name))
     nodes.push(el('p', 'section', 'BATTING'))
-    nodes.push(statGrid(group.batting, BATTING, myTeamId, awayId, homeId, onKid))
+    const battingRows = group.battingTotal ? [...group.batting, group.battingTotal] : group.batting
+    nodes.push(statGrid(battingRows, BATTING, myTeamId, awayId, homeId, onKid))
     if (group.pitching.length) {
       nodes.push(el('p', 'section', 'PITCHING'))
       nodes.push(statGrid(group.pitching, PITCHING, myTeamId, awayId, homeId, onKid))

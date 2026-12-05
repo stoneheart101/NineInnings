@@ -39,6 +39,10 @@ test('a high bid sits on the row for that purse', () => {
   const idle = headerLines({ name: 'WEST SIDE', bottlecaps: 3, reputation: 2, heldBottlecaps: 0, heldReputation: 0 })
   assert.equal(idle[0].text, '2 REP')
   assert.equal(idle[1].text, '3 BC')
+  const parked = headerLines({ name: 'WEST SIDE', bottlecaps: 3, reputation: 2, heldBottlecaps: 5, heldTrades: 2 })
+  assert.equal(parked[1].text, '3 BC (5 in bids, 2 in trades)')
+  const tradesOnly = headerLines({ name: 'WEST SIDE', bottlecaps: 3, reputation: 2, heldTrades: 2 })
+  assert.equal(tradesOnly[1].text, '3 BC (2 in trades)')
 })
 
 test('the coach menu lists a season, and leaves the status off when it is active', () => {
@@ -50,7 +54,7 @@ test('the coach menu lists a season, and leaves the status off when it is active
       { id: 'other', name: 'FALL', status: 'FORMING' },
     ],
   })
-  assert.deepEqual(blocks.map((block) => block.kind), ['seasons', 'open', 'sign-out'])
+  assert.deepEqual(blocks.map((block) => block.kind), ['seasons', 'open', 'messages', 'sign-out'])
   assert.equal(blocks[0].seasons[0].open, true)
   assert.equal(blocks[0].seasons[1].open, false)
   assert.equal(blocks[0].seasons[0].label, 'SUMMER')
@@ -74,7 +78,7 @@ test('join a season keeps the open list, including a single season', () => {
     seasonId: 'mine',
     joins: [{ id: 'fall', name: 'FALL', status: 'forming' }],
   })
-  assert.deepEqual(blocks.map((block) => block.kind), ['seasons', 'open', 'join', 'sign-out'])
+  assert.deepEqual(blocks.map((block) => block.kind), ['seasons', 'open', 'join', 'messages', 'sign-out'])
   assert.deepEqual(blocks[2].seasons.map((season) => season.id), ['fall'])
 })
 
@@ -96,5 +100,5 @@ test('a coach who is already in every forming season does not see join', () => {
     seasonId: 'fall',
     joins: [],
   })
-  assert.deepEqual(blocks.map((block) => block.kind), ['seasons', 'open', 'sign-out'])
+  assert.deepEqual(blocks.map((block) => block.kind), ['seasons', 'open', 'messages', 'sign-out'])
 })

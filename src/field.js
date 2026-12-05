@@ -135,6 +135,37 @@ export function drawField(root, { onSignOut } = {}) {
     userMenu.querySelector('.coach-toggle')?.setAttribute('aria-expanded', 'true')
   }
 
+  const BELL = `
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M12 22a2.2 2.2 0 0 0 2.15-1.6H9.85A2.2 2.2 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.2-6.76V3a1.8 1.8 0 1 0-3.6 0v1.24A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/>
+    </svg>
+  `
+  let mailOn = false
+  let openMail = null
+
+  function bellButton() {
+    const button = el('button', 'mail-bell')
+    button.type = 'button'
+    button.hidden = !mailOn
+    button.setAttribute('aria-label', 'MESSAGES')
+    button.innerHTML = BELL
+    button.addEventListener('click', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      closeCoachMenu()
+      openMail?.()
+    })
+    return button
+  }
+
+  function setMail(waiting, onOpen) {
+    mailOn = Boolean(waiting)
+    if (onOpen) openMail = onOpen
+    const bell = userMenu.querySelector('.mail-bell')
+    if (!bell) return
+    bell.hidden = !mailOn
+  }
+
   function menuBody(details) {
     const body = el('div', 'coach-menu')
     const alert = el('p', 'alert', signOutAlert)
@@ -180,6 +211,15 @@ export function drawField(root, { onSignOut } = {}) {
           details.onJoin?.({ seasons: block.seasons, reopen })
         })
         body.append(joinSeason)
+      }
+      if (block.kind === 'messages') {
+        const messages = el('button', '', 'MESSAGES')
+        messages.type = 'button'
+        messages.addEventListener('click', () => {
+          closeCoachMenu()
+          details.onMessages?.()
+        })
+        body.append(messages)
       }
       if (block.kind === 'sign-out') {
         const signOut = el('button', 'coach-sign-out', 'SIGN OUT')
@@ -232,8 +272,10 @@ export function drawField(root, { onSignOut } = {}) {
       if (coachPanel()) closeCoachMenu()
       else openCoachMenu()
     })
-    userMenu.append(toggle)
+    const row = el('div', 'user-row')
+    row.append(bellButton(), toggle)
+    userMenu.append(row)
   }
 
-  return { prompt, setCoach, setTeam, setTabs }
+  return { prompt, setCoach, setTeam, setTabs, setMail }
 }

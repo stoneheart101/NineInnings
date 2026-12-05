@@ -76,6 +76,7 @@ export function placeFromRoute(route) {
   if (typeof route !== 'string') return 'list'
   if (/^\/seasons\/[^/]+\/draft$/.test(route)) return 'draft'
   if (/^\/seasons\/[^/]+\/recruiting$/.test(route)) return 'recruiting'
+  if (/^\/seasons\/[^/]+\/messages$/.test(route)) return 'messages'
   if (route.startsWith('/seasons/')) return 'seasons'
   if (/^\/teams\/[^/]+\/clubhouse$/.test(route)) return 'clubhouse'
   if (/^\/teams\/[^/]+\/field$/.test(route)) return 'field'
@@ -93,6 +94,6 @@ export function gameIdFromRoute(route) {
 
 export function seasonIdFromRoute(route) {
   if (typeof route !== 'string') return ''
-  const match = route.match(/^\/seasons\/([^/]+)(?:\/draft|\/recruiting)?$/)
+  const match = route.match(/^\/seasons\/([^/]+)(?:\/draft|\/recruiting|\/messages)?$/)
   return match ? match[1] : ''
 }

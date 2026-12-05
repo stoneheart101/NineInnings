@@ -55,6 +55,7 @@ export function renderReport(prompt, { gameId, setTeam, onDesk }) {
         reputation: mine.reputation,
         heldBottlecaps: state.held?.bottlecaps || 0,
         heldReputation: state.held?.reputation || 0,
+        heldTrades: state.held?.trades || 0,
       })
     } else if (state.loaded) {
       setTeam?.(null)

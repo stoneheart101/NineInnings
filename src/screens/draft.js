@@ -92,6 +92,7 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
         reputation: mine.reputation,
         heldBottlecaps: state.held?.bottlecaps || 0,
         heldReputation: state.held?.reputation || 0,
+        heldTrades: state.held?.trades || 0,
       })
     } else {
       setTeam?.(null)

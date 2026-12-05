@@ -21,7 +21,7 @@ import { bidSteps, recruitPrice } from '../recruit-price.js'
 import { countdownFromStamp, stampTurn, turnHoursLabel, windowFace } from '../turn-clock.js'
 import { coachesWaiting, compareRecruits, highBidNote, leaveLabel, tryoutWaitLine } from '../recruit-board.js'
 import { bidHistoryLines } from '../bid-history.js'
-import { heldPurse } from '../held-purse.js'
+import { heldPurse, tradeHold } from '../held-purse.js'
 import { placeLine, rewardLine, rewardVersions, rewardsReady, scheduleWinLines, sideOf } from '../game-purse.js'
 import { nameClass, perkHelp, perkLine, withHomeStar } from '../home-perk.js'
 import { CLUB_NAME_ERROR, CLUB_NAME_LIMIT, cleanClubName, clubNameOk } from '../club-name.js'
@@ -139,6 +139,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     boardAsked: false,
     boardError: '',
     bids: [],
+    trades: [],
     offers: [],
     passes: [],
     bidLog: [],
@@ -206,6 +207,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     }
     if (myTeam && season) {
       const held = heldPurse(state.bids, myTeam.id)
+      held.trades = tradeHold(state.trades, myTeam.id)
       setTeam?.({
         name: myTeam.name,
         season: season.name,
@@ -213,6 +215,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         reputation: myTeam.reputation,
         heldBottlecaps: held.bottlecaps,
         heldReputation: held.reputation,
+        heldTrades: held.trades,
       })
     } else {
       setTeam?.(null)
@@ -1844,7 +1847,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       }
     }
     if (mine !== pull || host.dataset.paint !== token || !host.isConnected) return
-    const [season, teams, kids, draft, games, standings, lineup, locks, bids, offers, passes, clocks, bidLog] = await Promise.all([
+    const [season, teams, kids, draft, games, standings, lineup, locks, bids, trades, offers, passes, clocks, bidLog] = await Promise.all([
       seasonRow(),
       supabase
         .from('teams')
@@ -1880,6 +1883,11 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         .eq('season_id', seasonId)
         .eq('status', 'open'),
       supabase
+        .from('trades')
+        .select('bottlecaps, pay_side, status, from_team_id, to_team_id')
+        .eq('season_id', seasonId)
+        .in('status', ['open', 'accepted']),
+      supabase
         .from('recruit_offers')
         .select('id, bid_id, season_id, team_id')
         .eq('season_id', seasonId),
@@ -1910,6 +1918,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     state.bidsFailed = Boolean(bids.error || offers.error || passes.error)
     state.bidLogFailed = Boolean(bidLog.error) && !logMissing
     state.bids = bids.error ? [] : (bids.data || [])
+    state.trades = trades.error ? [] : (trades.data || [])
     state.offers = offers.error ? [] : (offers.data || [])
     state.passes = passes.error ? [] : (passes.data || [])
     state.bidLog = bidLog.error ? [] : (bidLog.data || [])

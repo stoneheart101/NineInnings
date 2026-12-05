@@ -101,6 +101,7 @@ export function renderClubhouse(prompt, { teamId, setTeam, onDesk, onLeave, onOp
       reputation: state.team.reputation,
       heldBottlecaps: state.held?.bottlecaps || 0,
       heldReputation: state.held?.reputation || 0,
+      heldTrades: state.held?.trades || 0,
     })
     prompt.append(teamTabRow('clubhouse', onOpen))
     if (state.error) box.append(el('p', 'alert', state.error))

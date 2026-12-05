@@ -6,6 +6,8 @@ import { closeSeasonList, renderSeasons } from './screens/seasons.js'
 import { closeDraft } from './screens/draft.js'
 import { closeSeason } from './screens/season.js'
 import { closeTeam, renderTeam } from './screens/team.js'
+import { closeMessages, renderMessages } from './screens/messages.js'
+import { mailWaiting } from './voicemail.js'
 import { renderClubhouse } from './screens/clubhouse.js'
 import { renderHomeField } from './screens/home-field.js'
 import { closeMatchup, renderMatchup } from './screens/matchup.js'
@@ -19,7 +21,7 @@ import { joinableSeasons, ownedSeasonId, seasonsForCoach } from './coach-home.js
 import { supabase } from './supabase.js'
 
 const field = document.querySelector('#field')
-const { prompt, setCoach, setTeam: paintTeam, setTabs } = drawField(field, {
+const { prompt, setCoach, setTeam: paintTeam, setTabs, setMail } = drawField(field, {
   onSignOut: async () => {
     const { error } = await supabase.auth.signOut()
     if (!error) return ''
@@ -81,6 +83,10 @@ function coachDetails() {
         },
       })
     },
+    onMessages() {
+      const id = openSeasonIdFor(routeFromHash(window.location.hash))
+      if (id) go(`/seasons/${id}/messages`)
+    },
     onJoin({ seasons, reopen }) {
       openJoinPopup({
         seasons,
@@ -120,6 +126,59 @@ function setTeam(info) {
   if (next === headerTeamName) return
   headerTeamName = next
   if (coachName) applyTabs()
+}
+
+let mailRoom = null
+let mailSeason = ''
+let mailToken = 0
+
+function openMessages() {
+  const id = openSeasonIdFor(routeFromHash(window.location.hash))
+  if (id) go(`/seasons/${id}/messages`)
+}
+
+function watchMail(seasonId) {
+  const next = seasonId || ''
+  if (next === mailSeason && (next ? mailRoom : !mailRoom)) return
+  if (mailRoom) supabase.removeChannel(mailRoom)
+  mailRoom = null
+  mailSeason = next
+  if (!next) return
+  const channel = supabase.channel(`mail:${next}`)
+  const ping = () => {
+    refreshMail()
+  }
+  channel.on('postgres_changes', { event: '*', schema: 'public', table: 'voicemails', filter: `season_id=eq.${next}` }, ping)
+  channel.on('postgres_changes', { event: '*', schema: 'public', table: 'trades', filter: `season_id=eq.${next}` }, ping)
+  mailRoom = channel.subscribe()
+}
+
+async function refreshMail() {
+  const token = mailToken + 1
+  mailToken = token
+  const seasonId = openSeasonIdFor(routeFromHash(window.location.hash))
+  if (!coachName || !seasonId) {
+    watchMail('')
+    setMail(false, openMessages)
+    return
+  }
+  watchMail(seasonId)
+  const session = await supabase.auth.getSession()
+  if (token !== mailToken) return
+  const userId = session.data.session?.user?.id || ''
+  if (!userId) {
+    setMail(false, openMessages)
+    return
+  }
+  const [messages, trades] = await Promise.all([
+    supabase.from('voicemails').select('to_coach, heard_at').eq('season_id', seasonId).eq('to_coach', userId).is('heard_at', null),
+    supabase.from('trades').select('to_coach, status').eq('season_id', seasonId).eq('to_coach', userId).eq('status', 'open'),
+  ])
+  if (token !== mailToken) return
+  setMail(
+    mailWaiting(messages.error ? [] : messages.data, trades.error ? [] : trades.data, userId),
+    openMessages,
+  )
 }
 
 function leaveToDash(seasonId) {
@@ -273,6 +332,7 @@ function renderDesk() {
   closeDraft()
   closeTeam()
   closeMatchup()
+  closeMessages()
   if (!coachName) {
     closeSeason()
     closeSeasonList()
@@ -286,6 +346,7 @@ function renderDesk() {
   else paintTeam(null)
   setCoach(coachName, coachDetails())
   applyTabs()
+  refreshMail()
   if (place === 'list' || place === 'seasons' || place === 'draft' || place === 'recruiting') {
     const section = place === 'draft' ? 'draft' : place === 'recruiting' ? 'recruiting' : nextSection
     nextSection = ''
@@ -317,6 +378,19 @@ function renderDesk() {
   }
   closeSeason()
   closeSeasonList()
+  if (place === 'messages') {
+    renderMessages(prompt, {
+      seasonId: seasonIdFromRoute(route),
+      setTeam,
+      onDesk,
+      onBack() {
+        const id = seasonIdFromRoute(routeFromHash(window.location.hash))
+        go(id ? `/seasons/${id}` : '/seasons')
+      },
+      onMail: refreshMail,
+    })
+    return
+  }
   if (place === 'report') {
     renderReport(prompt, { gameId: gameIdFromRoute(route), setTeam, onDesk })
     return
@@ -434,7 +508,11 @@ supabase.auth.onAuthStateChange((event, session) => {
       closeSeason()
       closeSeasonList()
       closeMatchup()
+      closeMessages()
       closePopup()
+      mailToken += 1
+      watchMail('')
+      setMail(false)
       setTeam(null)
       setCoach('')
     }

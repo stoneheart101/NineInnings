@@ -113,6 +113,11 @@ test('the recruiting route keeps the season tab on and names that season', () =>
   assert.equal(tab(unnamed, 'seasons').shrink, false)
 })
 
+test('messages leave the desk tabs off', () => {
+  const menu = deskMenu({ openSeasonId: SEASON, teamId: TEAM, place: 'messages', seasonName: 'FALL', teamName: 'WEST' })
+  assert.deepEqual(menu.map((item) => item.on), [false, false, false])
+})
+
 test('a game leaves the three tabs up and DASH returns to that season', () => {
   for (const place of ['matchup', 'report']) {
     const menu = deskMenu({ openSeasonId: SEASON, teamId: TEAM, place })
@@ -139,6 +144,7 @@ test('routes name the place and the season', () => {
   assert.equal(placeFromRoute(`/seasons/${SEASON}`), 'seasons')
   assert.equal(placeFromRoute(`/seasons/${SEASON}/draft`), 'draft')
   assert.equal(placeFromRoute(`/seasons/${SEASON}/recruiting`), 'recruiting')
+  assert.equal(placeFromRoute(`/seasons/${SEASON}/messages`), 'messages')
   assert.equal(placeFromRoute(`/teams/${TEAM}`), 'roster')
   assert.equal(placeFromRoute(`/teams/${TEAM}/clubhouse`), 'clubhouse')
   assert.equal(placeFromRoute(`/teams/${TEAM}/field`), 'field')
@@ -150,5 +156,6 @@ test('routes name the place and the season', () => {
   assert.equal(seasonIdFromRoute(`/seasons/${SEASON}`), SEASON)
   assert.equal(seasonIdFromRoute(`/seasons/${SEASON}/draft`), SEASON)
   assert.equal(seasonIdFromRoute(`/seasons/${SEASON}/recruiting`), SEASON)
+  assert.equal(seasonIdFromRoute(`/seasons/${SEASON}/messages`), SEASON)
   assert.equal(seasonIdFromRoute(`/teams/${TEAM}`), '')
 })

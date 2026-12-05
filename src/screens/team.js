@@ -2,7 +2,8 @@ import { supabase } from '../supabase.js'
 import { contentSkeleton } from '../skeleton.js'
 import { fetchHeld } from '../held-purse.js'
 import { kidStatGrid } from '../stat-color.js'
-import { closePopup, mountPopup, popupKind } from '../popup.js'
+import { barActions, closePopup, mountPopup, popupKind } from '../popup.js'
+import { kidInTrade } from '../voicemail.js'
 import { WHY } from '../why.js'
 import { hideToast, showToast } from '../toast.js'
 import { teamTabRow } from '../team-tabs.js'
@@ -74,7 +75,16 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
     missing: false,
     mine: false,
     loaded: false,
-    held: { bottlecaps: 0, reputation: 0 },
+    held: { bottlecaps: 0, reputation: 0, trades: 0 },
+    trades: [],
+    tradeKid: '',
+    tradeOthers: [],
+    tradePick: '',
+    tradeCaps: '0',
+    tradeSide: '',
+    tradeError: '',
+    tradeLoading: false,
+    keepTrade: false,
     detailId: '',
     seenId: '',
     sort: '',
@@ -102,7 +112,7 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
     if (prompt.dataset.paint !== token) return
     if (state.busy || state.lineupBusy) showToast(WHY.rosterChange, token)
     else hideToast(token)
-    if (popupKind() !== 'coach' && popupKind() !== 'season' && popupKind() !== 'kid' && popupKind() !== 'join') closePopup()
+    if (popupKind() !== 'coach' && popupKind() !== 'season' && popupKind() !== 'kid' && popupKind() !== 'join' && popupKind() !== 'trade') closePopup()
     prompt.replaceChildren()
     const box = el('div', 'choices')
 
@@ -142,6 +152,7 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
       reputation: state.team.reputation,
       heldBottlecaps: state.held?.bottlecaps || 0,
       heldReputation: state.held?.reputation || 0,
+      heldTrades: state.held?.trades || 0,
     })
     prompt.append(teamTabRow('roster', onOpen))
     const cap = Number(season?.roster_cap)
@@ -169,7 +180,9 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
     prompt.append(board)
     const pending = state.kids.length > 9 ? state.kids.find((kid) => kid.id === state.confirmKid) : null
     if (state.kids.length <= 9) state.confirmKid = ''
-    if (pending) {
+    if (state.tradeKid) {
+      tradePopup()
+    } else if (pending) {
       mountPopup(prompt, {
         title: `RELEASE ${kidLabel(pending)}?`,
         note: pending.tryout_status === 'playing' && pending.offer === 'tryout'
@@ -244,20 +257,32 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
     }), kid.home_perk))
     if (kid.tryout_status === 'playing') title.append(el('span', 'tryout-mark', 'TRYOUT'))
     head.append(title)
-    if (state.kids.length > 9) {
-      const actions = el('div', 'card-actions')
+    const pendingTrade = kidInTrade(state.trades, kid.id)
+    const actions = el('div', 'card-actions')
+    if (seasonOf(state.team)?.status === 'active' && !pendingTrade) {
+      const trade = el('button', '', 'TRADE')
+      trade.type = 'button'
+      trade.disabled = state.busy || state.lineupBusy
+      trade.addEventListener('click', () => {
+        if (state.busy || state.lineupBusy) return
+        openTrade(kid)
+      })
+      actions.append(trade)
+    }
+    if (state.kids.length > 9 && !pendingTrade) {
       const release = el('button', '', 'RELEASE')
       release.type = 'button'
       release.disabled = state.busy || state.lineupBusy
       release.addEventListener('click', () => {
         if (state.busy || state.lineupBusy) return
         state.confirmKid = kid.id
+        state.tradeKid = ''
         state.releaseError = ''
         paint()
       })
       actions.append(release)
-      head.append(actions)
     }
+    if (actions.childNodes.length) head.append(barActions(actions))
     card.append(head, kidStatGrid(kid.base_stats))
     if (kid.flavor) card.append(el('span', '', kid.flavor))
     const brought = perkLine(kid.home_perk)
@@ -273,7 +298,193 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
     if (state.releaseError && state.releaseKid === kid.id) {
       card.append(el('p', 'alert', state.releaseError))
     }
+    if (pendingTrade) card.append(el('p', 'why', 'THAT KID IS IN A TRADE'))
     return card
+  }
+
+  function capAmount() {
+    const amount = Number(state.tradeCaps)
+    if (!Number.isInteger(amount) || amount < 0 || amount > 1000000) return null
+    return amount
+  }
+
+  function tradePopup() {
+    const kid = state.kids.find((item) => item.id === state.tradeKid)
+    if (!kid) {
+      state.tradeKid = ''
+      return
+    }
+    const caps = capAmount()
+    const sending = state.tradeSide === 'from' && caps > 0
+    const cannotPay = sending && caps > Number(state.team?.bottlecaps || 0)
+    const noKids = !state.tradeLoading && state.tradeOthers.length === 0
+    const needSide = caps > 0 && state.tradeSide !== 'from' && state.tradeSide !== 'to'
+    const content = el('div')
+    const pick = document.createElement('select')
+    pick.className = 'tape-pick'
+    const blank = document.createElement('option')
+    blank.value = ''
+    blank.textContent = 'CHOOSE A KID'
+    pick.append(blank)
+    for (const other of state.tradeOthers) {
+      const option = document.createElement('option')
+      option.value = other.id
+      option.textContent = `${other.name} — ${other.team}`.toUpperCase()
+      pick.append(option)
+    }
+    pick.value = state.tradeOthers.some((other) => other.id === state.tradePick) ? state.tradePick : ''
+    pick.disabled = state.busy || state.tradeLoading
+    pick.addEventListener('change', () => {
+      state.tradePick = pick.value
+      state.tradeError = ''
+      paint()
+    })
+    const capsField = document.createElement('input')
+    capsField.type = 'number'
+    capsField.min = '0'
+    capsField.max = '1000000'
+    capsField.step = '1'
+    capsField.inputMode = 'numeric'
+    capsField.value = state.tradeCaps
+    capsField.disabled = state.busy
+    capsField.setAttribute('aria-label', 'BOTTLECAPS')
+    capsField.addEventListener('input', () => {
+      state.tradeCaps = capsField.value
+    })
+    const withKid = el('button', state.tradeSide === 'from' ? 'tape-coach on' : 'tape-coach', 'SEND THEM WITH YOUR KID')
+    withKid.type = 'button'
+    withKid.disabled = state.busy
+    withKid.addEventListener('click', () => {
+      state.tradeSide = 'from'
+      state.tradeError = ''
+      paint()
+    })
+    const ask = el('button', state.tradeSide === 'to' ? 'tape-coach on' : 'tape-coach', 'ASK FOR THEM WITH THEIRS')
+    ask.type = 'button'
+    ask.disabled = state.busy
+    ask.addEventListener('click', () => {
+      state.tradeSide = 'to'
+      state.tradeError = ''
+      paint()
+    })
+    content.append(pick, capsField, withKid, ask)
+    content.append(el('p', '', 'THEY HAVE A TURN TO ANSWER. IF THE TIME RUNS OUT, THE TRADE IS OFF.'))
+    content.append(el('p', '', 'A LOCKED KID CAN STILL BE OFFERED. THE SWAP WAITS UNTIL BOTH KIDS ARE OFF A CARD.'))
+    if (state.tradeLoading) content.append(el('p', '', 'CHOOSE A KID'))
+    if (noKids) content.append(el('p', 'why', 'NO ONE TO TRADE WITH'))
+    if (cannotPay) content.append(el('p', 'why', 'CANNOT PAY THE BOTTLECAPS'))
+    if (needSide) content.append(el('p', 'why', 'PICK WHO SENDS THE BOTTLECAPS'))
+    if (state.tradeError) content.append(el('p', 'alert', state.tradeError))
+    state.keepTrade = true
+    mountPopup(prompt, {
+      kind: 'trade',
+      title: `TRADE ${kidLabel(kid)}`,
+      content,
+      actions: [
+        {
+          label: 'OFFER',
+          disabled: state.busy || state.tradeLoading || noKids || cannotPay || needSide || !pick.value,
+          onClick: () => onOffer(),
+        },
+        {
+          label: 'BACK',
+          onClick() {
+            state.keepTrade = false
+            state.tradeKid = ''
+            closePopup()
+          },
+        },
+      ],
+      onClose() {
+        if (state.keepTrade) return
+        state.tradeKid = ''
+        paint()
+      },
+    })
+    state.keepTrade = false
+  }
+
+  async function openTrade(kid) {
+    state.tradeKid = kid.id
+    state.confirmKid = ''
+    state.detailId = ''
+    state.tradePick = ''
+    state.tradeCaps = '0'
+    state.tradeSide = ''
+    state.tradeError = ''
+    state.tradeOthers = []
+    state.tradeLoading = true
+    paint()
+    const [players, teams] = await Promise.all([
+      supabase
+        .from('players')
+        .select('id, given_name, family_name, team_id')
+        .eq('season_id', state.team.season_id)
+        .not('team_id', 'is', null),
+      supabase
+        .from('teams')
+        .select('id, name, coach_id')
+        .eq('season_id', state.team.season_id),
+    ])
+    if (dropped() || state.tradeKid !== kid.id) return
+    state.tradeLoading = false
+    if (players.error || teams.error) {
+      state.tradeError = ((players.error || teams.error).message || 'THE KIDS DID NOT LOAD.').toUpperCase()
+      state.tradeOthers = []
+    } else {
+      const clubs = new Map((teams.data || [])
+        .filter((team) => team.coach_id && team.id !== state.team.id)
+        .map((team) => [team.id, team.name]))
+      state.tradeOthers = (players.data || [])
+        .filter((player) => clubs.has(player.team_id) && !kidInTrade(state.trades, player.id))
+        .map((player) => ({
+          id: player.id,
+          name: [player.given_name, player.family_name].filter(Boolean).join(' ') || 'KID',
+          team: clubs.get(player.team_id) || 'TEAM',
+        }))
+        .sort((left, right) => left.team.localeCompare(right.team) || left.name.localeCompare(right.name))
+    }
+    paint()
+  }
+
+  async function onOffer() {
+    if (state.busy || !state.tradeKid || !state.tradePick) return
+    const caps = capAmount()
+    if (caps == null) {
+      state.tradeError = 'THAT BID IS TOO HIGH'
+      paint()
+      return
+    }
+    if (caps > 0 && state.tradeSide !== 'from' && state.tradeSide !== 'to') {
+      state.tradeError = 'PICK WHO SENDS THE BOTTLECAPS'
+      paint()
+      return
+    }
+    if (state.tradeSide === 'from' && caps > Number(state.team?.bottlecaps || 0)) {
+      state.tradeError = 'CANNOT PAY THE BOTTLECAPS'
+      paint()
+      return
+    }
+    state.busy = true
+    state.tradeError = ''
+    paint()
+    const { error } = await supabase.rpc('offer_trade', {
+      my_player: state.tradeKid,
+      their_player: state.tradePick,
+      bottlecaps: caps,
+      pay_side: caps === 0 ? 'none' : state.tradeSide,
+    })
+    if (dropped()) return
+    state.busy = false
+    if (error) {
+      state.tradeError = (error.message || 'THAT TRADE STAYED.').toUpperCase()
+      paint()
+      return
+    }
+    state.keepTrade = false
+    state.tradeKid = ''
+    closePopup()
+    await load()
   }
 
   function slotFor(playerId) {
@@ -509,15 +720,22 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
       { event: '*', schema: 'public', table: 'games', filter: `season_id=eq.${seasonId}` },
       refresh,
     )
+    channel.on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'trades', filter: `season_id=eq.${seasonId}` },
+      refresh,
+    )
     room = channel.subscribe()
   }
 
   async function load() {
+    await supabase.rpc('settle_open_trades')
+    if (prompt.dataset.paint !== token) return
     const [session, team] = await Promise.all([
       supabase.auth.getSession(),
       supabase
         .from('teams')
-        .select('id, name, coach_id, bottlecaps, reputation, season_id, seasons!teams_season_id_fkey(name, roster_cap)')
+        .select('id, name, coach_id, bottlecaps, reputation, season_id, seasons!teams_season_id_fkey(name, roster_cap, status)')
         .eq('id', teamId)
         .maybeSingle(),
     ])
@@ -553,7 +771,7 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
       paint()
       return
     }
-    const [kids, lineup, held, games] = await Promise.all([
+    const [kids, lineup, held, games, trades] = await Promise.all([
       supabase
         .from('players')
         .select('id, team_id, given_name, family_name, nickname, sex, flavor, base_stats, tryout_status, offer, penalty_until_game_id, home_perk, created_at')
@@ -572,9 +790,15 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
         .from('games')
         .select('id, result')
         .eq('season_id', team.data.season_id),
+      supabase
+        .from('trades')
+        .select('id, status, from_player_id, to_player_id')
+        .eq('season_id', team.data.season_id)
+        .in('status', ['open', 'accepted']),
     ])
     if (prompt.dataset.paint !== token) return
     state.held = held
+    state.trades = trades.error ? [] : (trades.data || [])
     state.gamesFailed = Boolean(games.error)
     state.games = games.error ? [] : (games.data || [])
     if (kids.error) {

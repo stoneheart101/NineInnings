@@ -144,6 +144,7 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
         reputation: mine.reputation,
         heldBottlecaps: state.held?.bottlecaps || 0,
         heldReputation: state.held?.reputation || 0,
+        heldTrades: state.held?.trades || 0,
       })
     } else if (state.loaded) {
       setTeam?.(null)
@@ -284,7 +285,7 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
     const body = el('div')
     body.append(
       el('p', '', 'THIS LOCKS THE POSITIONS AND THE BATTING ORDER.'),
-      el('p', '', 'KIDS ON THIS CARD CANNOT BE RELEASED OR TRADED UNTIL THE GAME IS PLAYED.'),
+      el('p', '', 'KIDS ON THIS CARD CANNOT BE RELEASED UNTIL THE GAME IS PLAYED. A TRADE CAN BE OFFERED AND ANSWERED, AND IT GOES THROUGH AFTER THE CARD IS PLAYED.'),
       el('p', '', 'CLUBHOUSE ITEMS PACKED FOR THE NEXT GAME COUNT IN THIS GAME ONLY IF THIS IS THE NEXT GAME TO BE PLAYED. PLAN FOR THAT.'),
     )
     mountPopup(prompt, {
