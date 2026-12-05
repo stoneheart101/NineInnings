@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { tradeClubs, tradeKids } from './trade-form.js'
+import { markedTradeKids, tradeClubs, tradeKids } from './trade-form.js'
 
 test('a trade lists the other coaches before their kids', () => {
   const clubs = tradeClubs([
@@ -19,6 +19,29 @@ test('a trade lists the other coaches before their kids', () => {
     { id: 'b', label: 'OMAR MENDEZ' },
   ])
   assert.deepEqual(tradeKids([{ id: 'a', teamId: 'east', name: 'Ada' }], '', []), [])
+})
+
+test('a trade offers only kids marked for trade', () => {
+  const players = [
+    { id: 'a', name: 'Ada Cole', club: 'East', stats: { contact: 40 } },
+    { id: 'b', name: 'Omar Mendez', club: 'North', stats: { contact: 55 } },
+    { id: 'c', name: 'Bea', club: 'East' },
+  ]
+  assert.deepEqual(markedTradeKids(players, ['c', 'a'], []), [
+    { id: 'a', label: 'ADA COLE — EAST', name: 'Ada Cole', stats: { contact: 40 } },
+    { id: 'c', label: 'BEA — EAST', name: 'Bea', stats: null },
+  ])
+  assert.deepEqual(markedTradeKids(players, [], []), [])
+})
+
+test('a marked kid already in a trade stays off the offer', () => {
+  const trades = [{ status: 'open', from_player_id: 'a', to_player_id: 'z' }]
+  assert.deepEqual(markedTradeKids([
+    { id: 'a', name: 'Ada', club: 'East' },
+    { id: 'b', name: 'Bea', nickname: 'Bee', club: 'North' },
+  ], ['a', 'b'], trades), [
+    { id: 'b', label: 'BEA "BEE" — NORTH', name: 'Bea "Bee"', stats: null },
+  ])
 })
 
 test('a kid already in a trade stays off the list', () => {

@@ -122,6 +122,14 @@ export function inningsPitched(outs) {
 export const NO_GAMES_YET = 'HAS NOT PLAYED ANY GAMES YET'
 export const GAMES_DID_NOT_LOAD = 'THE GAMES DID NOT LOAD'
 
+export function kidDetailAction({ userId, coachId, teamId } = {}) {
+  const user = String(userId || '').trim()
+  const coach = String(coachId || '').trim()
+  const team = String(teamId || '').trim()
+  if (!user || !coach || !team) return ''
+  return coach === user ? 'roster' : 'mark'
+}
+
 export function careerRows(totals) {
   if (!totals) return []
   const rows = [
@@ -195,6 +203,12 @@ export function kidDetailBody({ stats, sex, perk, help, position, played, played
   return body
 }
 
+function requestTrade(id) {
+  import('./kid-trade.js')
+    .then((mod) => mod.armKidTrade(id))
+    .catch(() => {})
+}
+
 function requestClipboard(id) {
   if (!id) {
     const host = document.querySelector('.popup .clipboard')
@@ -254,6 +268,7 @@ export function showKidPopup({ id, name, stats, sex, perk, help, homeHelp, posit
     markKidTitle(helped)
     replacePopupBody(body())
     requestClipboard(id)
+    requestTrade(id)
     return
   }
   quietClose = true
@@ -272,6 +287,7 @@ export function showKidPopup({ id, name, stats, sex, perk, help, homeHelp, posit
     if (opened && id) opened.dataset.kidId = id
     markKidTitle(helped)
     requestClipboard(id)
+    requestTrade(id)
   } finally {
     quietClose = false
   }

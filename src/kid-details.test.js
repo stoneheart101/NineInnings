@@ -4,6 +4,7 @@ import {
   GAMES_DID_NOT_LOAD,
   KID_STATS,
   NO_GAMES_YET,
+  kidDetailAction,
   battingAverage,
   careerFromGames,
   careerRows,
@@ -64,6 +65,14 @@ test('the home help sits on one line after a dash', () => {
   assert.equal(perkDetail('BRINGS MOM\'S MUFFINS', ''), 'BRINGS MOM\'S MUFFINS')
   assert.equal(perkDetail('', 'A NOTE'), 'A NOTE')
   assert.equal(perkDetail(null, null), '')
+})
+
+test('a coach marks another coach kid and opens their own on the roster', () => {
+  assert.equal(kidDetailAction({ userId: 'me', coachId: 'pat', teamId: 'east' }), 'mark')
+  assert.equal(kidDetailAction({ userId: 'me', coachId: 'me', teamId: 'west' }), 'roster')
+  assert.equal(kidDetailAction({ userId: 'me', coachId: 'pat', teamId: '' }), '')
+  assert.equal(kidDetailAction({ userId: '', coachId: 'pat', teamId: 'east' }), '')
+  assert.equal(kidDetailAction({ userId: 'me', coachId: '', teamId: 'east' }), '')
 })
 
 test('a kid with no line has not played', () => {

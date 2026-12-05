@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { dayLabel } from './forecast.js'
+import { clockLabel12 } from './forecast.js'
 import { neighborhoodPlayLabel, practiceGate, practiceRate, practiceWaitLabel } from './practice-wait.js'
 
 const NOW = Date.parse('2026-11-23T18:00:00.000Z')
 
-test('the wait names the next local day', () => {
-  const when = new Date('2026-11-25T15:00:00.000Z')
-  assert.equal(practiceWaitLabel(when), `PRACTICE AGAIN ${dayLabel(when)}`)
+test('the wait names the next local day and time', () => {
+  const when = new Date('2026-11-25T15:05:00.000Z')
+  assert.equal(practiceWaitLabel(when), `PRACTICE AGAIN ${clockLabel12(when)}`)
+  assert.match(practiceWaitLabel(when), /PRACTICE AGAIN .+ · \d{1,2}:\d{2} (AM|PM)$/)
 })
 
 test('practice stays shut until the season is active', () => {
@@ -31,7 +32,7 @@ test('a second practice inside the gap waits', () => {
   })
   assert.equal(gate.open, false)
   const ready = new Date(Date.parse('2026-11-23T15:00:00.000Z') + 2 * 24 * 60 * 60 * 1000)
-  assert.equal(gate.note, `PRACTICE AGAIN ${dayLabel(ready)}`)
+  assert.equal(gate.note, `PRACTICE AGAIN ${clockLabel12(ready)}`)
 })
 
 test('the neighborhood link names the practice rate', () => {

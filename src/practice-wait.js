@@ -1,7 +1,7 @@
-import { dayLabel } from './forecast.js'
+import { clockLabel12 } from './forecast.js'
 
 export function practiceWaitLabel(when) {
-  return `PRACTICE AGAIN ${dayLabel(when)}`
+  return `PRACTICE AGAIN ${clockLabel12(when)}`
 }
 
 export function practiceRate(days) {

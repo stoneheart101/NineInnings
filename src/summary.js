@@ -60,39 +60,81 @@ function shown(value) {
   return value == null || value === '' ? '-' : String(value)
 }
 
-function lineGrid(box, myTeamId, awayId, homeId) {
-  const lobbed = box.sides.some((side) => Number.isInteger(side.lob))
-  const node = el('div', 'score-grid')
-  node.style.setProperty('--score-cols', String(box.innings.length + (lobbed ? 4 : 3)))
-  node.append(cell('score-h', ''))
-  for (const inning of box.innings) node.append(cell('score-h', String(inning)))
-  for (const label of ['R', 'H', 'E']) node.append(cell('score-h', label))
-  if (lobbed) node.append(cell('score-h', 'LOB'))
-  for (const side of box.sides) {
-    node.append(cell(nameClass(side.team_id, myTeamId, awayId, homeId), side.name))
-    for (const mark of side.marks) node.append(cell(scoreNumberClass(mark), mark))
-    node.append(cell(scoreNumberClass(side.runs), String(side.runs)))
-    node.append(cell(scoreNumberClass(side.hits), String(side.hits)))
-    node.append(cell(scoreNumberClass(side.errors), String(side.errors)))
-    if (lobbed) node.append(cell(scoreNumberClass(shown(side.lob)), shown(side.lob)))
-  }
+function reviewPair(wide, narrow) {
+  const wrap = el('div', 'review-pair')
+  wide.classList.add('review-wide')
+  wrap.append(wide, narrow)
+  return wrap
+}
+
+function numberGrid(className, variable, headers, values) {
+  const node = el('div', className)
+  node.style.setProperty(variable, String(headers.length))
+  for (const label of headers) node.append(cell('score-h', label))
+  for (const value of values) node.append(cell(scoreNumberClass(value), String(value)))
   return node
 }
 
-function statGrid(rows, columns, myTeamId, awayId, homeId, onKid) {
-  const node = el('div', 'stat-grid')
-  node.style.setProperty('--stat-cols', String(columns.length))
-  node.append(cell('score-h', ''))
-  for (const [, label] of columns) node.append(cell('score-h', label))
-  for (const row of rows) {
-    const tone = scoreTone(row.team_id, myTeamId, awayId, homeId)
-    const name = el('span', nameClass(row.team_id, myTeamId, awayId, homeId))
-    if (onKid && row.player_id) name.append(kidNameButton(row.name, tone, () => onKid(row.player_id, row.name)))
-    else name.textContent = row.name
-    node.append(name)
-    for (const [key] of columns) node.append(cell(scoreNumberClass(shown(row[key])), shown(row[key])))
+function lineHeaders(box, lobbed) {
+  const headers = box.innings.map((inning) => String(inning))
+  headers.push('R', 'H', 'E')
+  if (lobbed) headers.push('LOB')
+  return headers
+}
+
+function lineValues(side, lobbed) {
+  const values = side.marks.map((mark) => String(mark))
+  values.push(String(side.runs), String(side.hits), String(side.errors))
+  if (lobbed) values.push(shown(side.lob))
+  return values
+}
+
+function lineGrid(box, myTeamId, awayId, homeId) {
+  const lobbed = box.sides.some((side) => Number.isInteger(side.lob))
+  const headers = lineHeaders(box, lobbed)
+  const wide = el('div', 'score-grid')
+  wide.style.setProperty('--score-cols', String(headers.length))
+  wide.append(cell('score-h', ''))
+  for (const label of headers) wide.append(cell('score-h', label))
+  for (const side of box.sides) {
+    wide.append(cell(nameClass(side.team_id, myTeamId, awayId, homeId), side.name))
+    for (const value of lineValues(side, lobbed)) wide.append(cell(scoreNumberClass(value), value))
   }
-  return node
+  const narrow = el('div', 'review-narrow')
+  for (const side of box.sides) {
+    const block = el('div', 'review-block')
+    block.append(cell(nameClass(side.team_id, myTeamId, awayId, homeId), side.name))
+    block.append(numberGrid('score-grid', '--score-cols', headers, lineValues(side, lobbed)))
+    narrow.append(block)
+  }
+  return reviewPair(wide, narrow)
+}
+
+function statName(row, myTeamId, awayId, homeId, onKid) {
+  const tone = scoreTone(row.team_id, myTeamId, awayId, homeId)
+  const name = el('span', nameClass(row.team_id, myTeamId, awayId, homeId))
+  if (onKid && row.player_id) name.append(kidNameButton(row.name, tone, () => onKid(row.player_id, row.name)))
+  else name.textContent = row.name
+  return name
+}
+
+function statGrid(rows, columns, myTeamId, awayId, homeId, onKid) {
+  const headers = columns.map(([, label]) => label)
+  const wide = el('div', 'stat-grid')
+  wide.style.setProperty('--stat-cols', String(columns.length))
+  wide.append(cell('score-h', ''))
+  for (const label of headers) wide.append(cell('score-h', label))
+  const narrow = el('div', 'review-narrow')
+  for (const row of rows) {
+    const values = columns.map(([key]) => shown(row[key]))
+    wide.append(statName(row, myTeamId, awayId, homeId, onKid))
+    for (const value of values) wide.append(cell(scoreNumberClass(value), value))
+    const block = el('div', 'review-block')
+    block.append(statName(row, myTeamId, awayId, homeId, onKid))
+    block.append(numberGrid('stat-grid', '--stat-cols', headers, values))
+    narrow.append(block)
+  }
+  return reviewPair(wide, narrow)
 }
 
 export function headed(className, title, nodes, action) {

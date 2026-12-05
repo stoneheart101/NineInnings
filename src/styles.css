@@ -272,7 +272,8 @@ body {
 .sort-row button.on,
 .filter-row button.on,
 .coach-season.on,
-.tape-coach.on {
+.tape-coach.on,
+.mark-trade.on {
   background: var(--mark);
   color: #000;
 }
@@ -815,8 +816,56 @@ input.num {
   margin-top: 0.35em;
 }
 
-.box-score > .score-grid:first-child {
+.box-score > .score-grid:first-child,
+.box-score > .review-pair:first-child .review-wide {
   margin-top: 0;
+}
+
+.review-pair {
+  width: 100%;
+  min-width: 0;
+}
+
+.review-narrow {
+  display: none;
+}
+
+@media (max-width: 800px) {
+  .score-grid.review-wide,
+  .stat-grid.review-wide {
+    display: none;
+  }
+
+  .review-narrow {
+    display: grid;
+    gap: 0.45em;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .review-block {
+    display: grid;
+    gap: 0.12em;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .review-narrow .score-name,
+  .review-narrow .score-name .kid-name {
+    display: block;
+    overflow-wrap: normal;
+    word-break: normal;
+    white-space: nowrap;
+    text-align: left;
+  }
+
+  .review-narrow .score-grid {
+    grid-template-columns: repeat(var(--score-cols), minmax(1.35em, 1fr));
+  }
+
+  .review-narrow .stat-grid {
+    grid-template-columns: repeat(var(--stat-cols, 7), minmax(1.5em, 1fr));
+  }
 }
 
 .score-h {
@@ -1119,6 +1168,30 @@ span.home-star {
   gap: 8px;
   width: 100%;
   justify-items: start;
+}
+
+.trade-compare {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75em;
+  width: 100%;
+  justify-self: stretch;
+  margin: 0.2em 0;
+}
+
+.trade-side {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.trade-name {
+  margin: 0;
+}
+
+@media (min-width: 801px) {
+  .trade-compare {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .tape-money {
@@ -1534,7 +1607,8 @@ button.kid-name {
   .lineup-slot select,
   .shelf-buy select,
   .tape-pick,
-  .tape-money input {
+  .tape-money input,
+  .mark-trade {
     min-height: 44px;
   }
 }
