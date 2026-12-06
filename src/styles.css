@@ -1024,6 +1024,10 @@ button.bid-history {
   width: 100%;
 }
 
+.season-panel + .details {
+  margin-top: 1.75em;
+}
+
 .schedule > .game-day:first-child {
   margin-top: 0;
 }
@@ -1131,7 +1135,8 @@ span.home-star {
 }
 
 .kid-intro,
-.kid-blurb {
+.kid-blurb,
+.item-lead {
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -1150,9 +1155,17 @@ span.home-star {
   margin: 0;
 }
 
-.kid-blurb > span {
+.kid-blurb > span,
+.item-lead > span {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+img.item-art {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  image-rendering: pixelated;
 }
 
 button.kid-face,
@@ -1709,6 +1722,20 @@ button.kid-name {
   height: 64px;
   display: block;
   image-rendering: pixelated;
+}
+
+button.team-mark {
+  padding: 0;
+  line-height: 0;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.team-mark:hover,
+  button.team-mark:focus-visible {
+    background: #000;
+    color: inherit;
+  }
 }
 
 .vs-word {

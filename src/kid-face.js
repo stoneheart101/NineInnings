@@ -31,10 +31,14 @@ export function portraitUrl(id, base) {
 }
 
 export function portraitGroups(sex, portraits = PORTRAITS) {
-  const girls = portraits.filter((row) => row.sex === 'F')
-  const boys = portraits.filter((row) => row.sex === 'M')
-  if (sex === 'M') return [['BOYS', boys], ['GIRLS', girls]]
-  return [['GIRLS', girls], ['BOYS', boys]]
+  if (sex === 'M') return [['BOYS', portraits.filter((row) => row.sex === 'M')]]
+  if (sex === 'F') return [['GIRLS', portraits.filter((row) => row.sex === 'F')]]
+  return []
+}
+
+export function pickerPortraits(sex, used, current, portraits = PORTRAITS) {
+  const pool = sex === 'M' || sex === 'F' ? portraits.filter((row) => row.sex === sex) : []
+  return visiblePortraits(used, current, pool)
 }
 
 // Used ids are other kids in this season. This kid's own picture stays available.
@@ -114,7 +118,7 @@ export function openPortraitLibrary({ sex, current, used, onChoose, onClose }) {
   error.hidden = true
   content.append(error)
   let busy = false
-  const visible = visiblePortraits(used, current)
+  const visible = pickerPortraits(sex, used, current)
   for (const [label, rows] of portraitGroups(sex, visible)) {
     if (!rows.length) continue
     const heading = document.createElement('p')

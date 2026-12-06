@@ -7,6 +7,7 @@ import { teamTabRow } from '../team-tabs.js'
 import { showKidPopup } from '../kid-details.js'
 import { seasonPortraits } from '../kid-face.js'
 import { saveKidPortrait } from '../kid-face.js'
+import { itemLead } from '../item-art.js'
 import { contentSkeleton } from '../skeleton.js'
 
 function el(tag, className, text) {
@@ -159,7 +160,8 @@ export function renderHomeField(prompt, { teamId, setTeam, onDesk, onLeave, onOp
       head.append(actions)
     }
     card.append(head)
-    card.append(el('span', '', perk.blurb))
+    const lead = itemLead(perk.id, perk.blurb)
+    if (lead) card.append(lead)
     if (state.perkBusy && state.perkId === perk.id) card.append(el('p', 'why', WHY.perkSaving))
     return card
   }
@@ -169,7 +171,8 @@ export function renderHomeField(prompt, { teamId, setTeam, onDesk, onLeave, onOp
     const head = el('div', 'card-head')
     head.append(el('span', 'card-title', perk.label))
     card.append(head)
-    card.append(el('span', '', perk.blurb))
+    const lead = itemLead(perk.id, perk.blurb)
+    if (lead) card.append(lead)
     const names = el('span', 'roster-names')
     names.append(document.createTextNode('ON THE ROSTER: '))
     perk.kids.forEach((kid, index) => {

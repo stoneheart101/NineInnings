@@ -41,33 +41,17 @@ export function placeLine(homeName, mineIsHome) {
   return `AT ${name}`
 }
 
-export function scheduleWinLine(side, purse) {
-  const who = side === 'away' ? 'AWAY' : 'HOME'
-  const rep = Number(purse?.reputation)
-  const caps = Number(purse?.bottlecaps)
-  if (!Number.isInteger(rep) || !Number.isInteger(caps) || rep < 0 || caps < 0) return ''
-  return `${who} WIN ${rep} REP · ${caps} BC`
-}
-
-export function scheduleWinLines(rewards) {
-  const home = scheduleWinLine('home', rewards?.home_win)
-  const away = scheduleWinLine('away', rewards?.away_win)
-  if (!home || !away) return []
-  return [home, away]
-}
-
 export function rewardLine(rewards, side) {
+  if (side !== 'home' && side !== 'away') return 'THE REWARD DID NOT LOAD'
   const loss = purseText(rewards?.loss)
   const tie = purseText(rewards?.tie)
-  if (!loss || !tie) return 'THE REWARD DID NOT LOAD'
-  const tail = `LOSS ${loss} · TIE ${tie}`
-  if (side === 'home' || side === 'away') {
-    const win = purseText(side === 'home' ? rewards.home_win : rewards.away_win)
-    if (!win) return 'THE REWARD DID NOT LOAD'
-    return `WIN ${win} · ${tail}`
-  }
-  const home = purseText(rewards?.home_win)
-  const away = purseText(rewards?.away_win)
-  if (!home || !away) return 'THE REWARD DID NOT LOAD'
-  return `HOME WIN ${home} · AWAY WIN ${away} · ${tail}`
+  const win = purseText(side === 'home' ? rewards?.home_win : rewards?.away_win)
+  if (!loss || !tie || !win) return 'THE REWARD DID NOT LOAD'
+  return `WIN ${win} · LOSS ${loss} · TIE ${tie}`
+}
+
+export function placeStake(homeName, side, rewards) {
+  const where = placeLine(homeName, side === 'home')
+  if (side !== 'home' && side !== 'away') return where
+  return `${where} · ${rewardLine(rewards, side)}`
 }

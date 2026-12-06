@@ -70,7 +70,7 @@ test('TEAM opens the roster, and the clubhouse is a subtab', () => {
   assert.equal(field[1].path, `/teams/${TEAM}`)
 })
 
-test('a forming season opens TEAMS from the SEASON tab', () => {
+test('a forming season opens DETAILS from the SEASON tab', () => {
   const menu = deskMenu({ openSeasonId: SEASON, place: 'seasons', section: 'details', forming: true })
   assert.equal(tab(menu, 'seasons').section, 'teams')
   assert.equal(tab(menu, 'seasons').on, true)

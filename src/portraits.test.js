@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { PORTRAITS } from './portraits.js'
-import { portraitGroups, portraitId, portraitMix, portraitUrl, visiblePortraits } from './kid-face.js'
+import { pickerPortraits, portraitGroups, portraitId, portraitMix, portraitUrl, visiblePortraits } from './kid-face.js'
 
 const SAMPLE = [
   { id: 'girl-1', sex: 'F' },
@@ -69,11 +69,21 @@ test('a picture address stays under the site and refuses an unknown id', () => {
   assert.equal(portraitUrl('../a001', '/'), '')
 })
 
-test('the library leads with this kid\'s sex', () => {
+test('the picker offers only this kid\'s sex', () => {
   const girls = portraitGroups('F', SAMPLE)
   const boys = portraitGroups('M', SAMPLE)
-  assert.deepEqual(girls.map((group) => group[0]), ['GIRLS', 'BOYS'])
-  assert.deepEqual(boys.map((group) => group[0]), ['BOYS', 'GIRLS'])
+  assert.deepEqual(girls.map((group) => group[0]), ['GIRLS'])
+  assert.deepEqual(boys.map((group) => group[0]), ['BOYS'])
   assert.equal(girls[0][1].length, 2)
   assert.equal(boys[0][1].length, 1)
+  assert.deepEqual(portraitGroups('X', SAMPLE), [])
+  assert.deepEqual(pickerPortraits('M', [], '', SAMPLE).map((row) => row.id), ['boy-1'])
+  assert.deepEqual(
+    pickerPortraits('F', ['girl-1', 'girl-1', 'girl-2'], 'girl-1', SAMPLE).map((row) => row.id),
+    ['girl-1', 'girl-2'],
+  )
+  assert.deepEqual(
+    pickerPortraits('F', ['girl-2', 'boy-1'], 'girl-1', SAMPLE).map((row) => row.id),
+    ['girl-1'],
+  )
 })

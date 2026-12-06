@@ -44,9 +44,20 @@ export function sideMark({ teamId, teams, practice, base } = {}) {
   return ''
 }
 
-function markFrame(src) {
-  const frame = document.createElement('span')
+function markFrame(src, { onPick, busy } = {}) {
+  const frame = document.createElement(onPick ? 'button' : 'span')
   frame.className = 'team-mark'
+  if (onPick) {
+    frame.type = 'button'
+    frame.setAttribute('aria-label', 'TEAM MARK')
+    frame.disabled = Boolean(busy)
+    frame.addEventListener('click', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      if (frame.disabled) return
+      onPick()
+    })
+  }
   if (src) {
     const img = document.createElement('img')
     img.src = src
@@ -66,8 +77,8 @@ function vsWord() {
   return word
 }
 
-export function teamMark(src) {
-  return markFrame(src)
+export function teamMark(src, options) {
+  return markFrame(src, options)
 }
 
 export function vsMarkRow(leftSrc, rightSrc) {

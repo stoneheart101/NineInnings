@@ -24,7 +24,7 @@ import { countdownFromStamp, stampTurn, turnHoursLabel, windowFace } from '../tu
 import { coachesWaiting, compareRecruits, highBidNote, leaveLabel, tryoutWaitLine } from '../recruit-board.js'
 import { bidHistoryLines } from '../bid-history.js'
 import { heldPurse, tradeHold } from '../held-purse.js'
-import { placeLine, rewardLine, rewardVersions, rewardsReady, scheduleWinLines, sideOf } from '../game-purse.js'
+import { placeLine, placeStake, rewardVersions, rewardsReady, sideOf } from '../game-purse.js'
 import { nameClass, perkHelp, perkLine, withHomeStar } from '../home-perk.js'
 import { CLUB_NAME_ERROR, CLUB_NAME_LIMIT, cleanClubName, clubNameOk } from '../club-name.js'
 import { kidNameButton, markSeenCard, showKidPopup } from '../kid-details.js'
@@ -868,7 +868,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const foe = game.opponent || 'TEAM'
     head.append(el('span', 'card-title', `NEXT GAME VS ${foe}`), cardAction('OPEN', open))
     card.append(head, gameMarkRow(game), el('p', 'game-date', clockLabel(when)))
-    card.append(...stakeNodes(game))
+    card.append(placeStakeNode(game))
     const words = deskForecast(game)
     if (words) card.append(el('p', 'game-forecast', words))
     const note = nextLockNote(game)
@@ -971,22 +971,12 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     onOpenReport?.(data)
   }
 
-  function scheduleStakeNodes(game) {
-    const rewards = state.rewardsFailed ? null : state.rewards[String(game.settings_version)]
-    const lines = scheduleWinLines(rewards)
-    if (!lines.length) return [el('p', 'game-stake', 'THE REWARD DID NOT LOAD')]
-    return lines.map((line) => el('p', 'game-stake', line))
-  }
-
-  function stakeNodes(game) {
+  function placeStakeNode(game) {
     const mine = myTeam()?.id || ''
     const home = sideName(game, 'home')
     const side = sideOf(game, mine)
     const rewards = state.rewardsFailed ? null : state.rewards[String(game.settings_version)]
-    return [
-      el('p', 'game-stake', placeLine(home.name, side === 'home')),
-      el('p', 'game-stake', rewardLine(rewards, side)),
-    ]
+    return el('p', 'game-stake', placeStake(home.name, side, rewards))
   }
 
   function sideName(game, side) {
@@ -1299,12 +1289,10 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
           card.append(el('p', 'game-stake', placeLine(home.name, sideOf(game, myTeam()?.id || '') === 'home')))
           card.append(el('p', '', forfeited))
         } else {
-          const home = sideName(game, 'home')
-          card.append(el('p', 'game-stake', placeLine(home.name, sideOf(game, myTeam()?.id || '') === 'home')))
+          card.append(placeStakeNode(game))
           const played = game.status === 'final' || Boolean(game.result)
           const words = played ? weatherReport(game) : deskForecast(game)
           if (words) card.append(el('p', 'game-forecast', words))
-          card.append(...scheduleStakeNodes(game))
         }
         block.append(card)
       }

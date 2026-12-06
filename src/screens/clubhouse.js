@@ -7,6 +7,7 @@ import { alreadyPacked, AVAILABLE_NOTE, itemCost, shelfBlurb } from '../shelf.js
 import { WHY, buyReason } from '../why.js'
 import { teamTabRow } from '../team-tabs.js'
 import { markSrc, pngBase64, pngSize, teamMark } from '../team-mark.js'
+import { itemLead } from '../item-art.js'
 
 const SLOTS = [
   [1, 'MOUND'],
@@ -155,20 +156,28 @@ export function renderClubhouse(prompt, { teamId, setTeam, onDesk, onLeave, onOp
     const head = el('div', 'card-head')
     head.append(el('span', 'card-title', 'TEAM MARK'))
     card.append(head)
-    const row = el('div', 'vs-marks')
-    row.append(teamMark(markSrc(state.team?.icon)))
-    card.append(row)
+    const chosen = Boolean(String(state.team?.icon || '').trim())
     const input = document.createElement('input')
     input.type = 'file'
     input.accept = 'image/png'
     input.className = 'mark-file'
     input.disabled = state.markBusy
+    input.hidden = chosen
     input.addEventListener('change', () => {
       const file = input.files && input.files[0]
       input.value = ''
       if (file) onMark(file)
     })
-    card.append(input)
+    const row = el('div', 'vs-marks')
+    row.append(teamMark(markSrc(state.team?.icon), chosen ? {
+      busy: state.markBusy,
+      onPick() {
+        if (state.markBusy) return
+        input.hidden = false
+        input.click()
+      },
+    } : undefined))
+    card.append(row, input)
     if (state.markBusy) card.append(el('p', 'why', 'SAVING'))
     if (state.markError) card.append(el('p', 'alert', state.markError))
     return card
@@ -261,8 +270,8 @@ export function renderClubhouse(prompt, { teamId, setTeam, onDesk, onLeave, onOp
     actions.append(buy)
     head.append(actions)
     card.append(head)
-    const blurb = shelfBlurb(item)
-    if (blurb) card.append(el('span', '', blurb))
+    const lead = itemLead(item.id, shelfBlurb(item))
+    if (lead) card.append(lead)
     if (state.buyError && state.buyItem === item.id) card.append(el('p', 'alert', state.buyError))
     if (reason) card.append(el('p', 'why', reason))
     return card

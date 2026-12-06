@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { placeLine, purseText, rewardLine, rewardVersions, rewardsReady, scheduleWinLines, sideOf } from './game-purse.js'
+import { placeLine, placeStake, purseText, rewardLine, rewardVersions, rewardsReady, sideOf } from './game-purse.js'
 
 const purse = {
   home_win: { reputation: 2, bottlecaps: 10 },
@@ -29,7 +29,7 @@ test('the schedule reads one settings version per official game', () => {
   assert.equal(rewardsReady({ home_win: purse.home_win }), false)
 })
 
-test('a home game names your field and the home win', () => {
+test('a home game names your field and the home purse on one line', () => {
   const game = { home_team_id: 'mine', away_team_id: 'foe' }
   assert.equal(sideOf(game, 'mine'), 'home')
   assert.equal(placeLine('GOONIES', true), 'AT YOUR FIELD')
@@ -37,9 +37,13 @@ test('a home game names your field and the home win', () => {
     rewardLine(purse, 'home'),
     'WIN 2 REP · 10 BC · LOSS NOTHING · TIE NOTHING',
   )
+  assert.equal(
+    placeStake('GOONIES', 'home', purse),
+    'AT YOUR FIELD · WIN 2 REP · 10 BC · LOSS NOTHING · TIE NOTHING',
+  )
 })
 
-test('an away game names the host and the away win', () => {
+test('an away game names the host and the away purse on one line', () => {
   const game = { home_team_id: 'foe', away_team_id: 'mine' }
   assert.equal(sideOf(game, 'mine'), 'away')
   assert.equal(placeLine('GOONIES', false), 'AT GOONIES')
@@ -48,29 +52,26 @@ test('an away game names the host and the away win', () => {
     rewardLine(purse, 'away'),
     'WIN 4 REP · 6 BC · LOSS NOTHING · TIE NOTHING',
   )
-})
-
-test('a game this coach is not in shows both wins', () => {
-  assert.equal(sideOf({ home_team_id: 'a', away_team_id: 'b' }, 'mine'), 'out')
   assert.equal(
-    rewardLine(purse, 'out'),
-    'HOME WIN 2 REP · 10 BC · AWAY WIN 4 REP · 6 BC · LOSS NOTHING · TIE NOTHING',
+    placeStake('GOONIES', 'away', purse),
+    'AT GOONIES · WIN 4 REP · 6 BC · LOSS NOTHING · TIE NOTHING',
   )
-  assert.equal(rewardLine(null, 'home'), 'THE REWARD DID NOT LOAD')
+  assert.equal(
+    placeStake('GOONIES', 'away', {
+      home_win: { reputation: 0, bottlecaps: 3 },
+      away_win: { reputation: 1, bottlecaps: 0 },
+      loss: purse.loss,
+      tie: purse.tie,
+    }),
+    'AT GOONIES · WIN 1 REP · LOSS NOTHING · TIE NOTHING',
+  )
 })
 
-test('a schedule card names both wins at the bottom as rep and bottlecaps', () => {
-  assert.deepEqual(scheduleWinLines(purse), [
-    'HOME WIN 2 REP · 10 BC',
-    'AWAY WIN 4 REP · 6 BC',
-  ])
-  assert.deepEqual(scheduleWinLines({
-    home_win: { reputation: 0, bottlecaps: 3 },
-    away_win: { reputation: 1, bottlecaps: 0 },
-  }), [
-    'HOME WIN 0 REP · 3 BC',
-    'AWAY WIN 1 REP · 0 BC',
-  ])
-  assert.deepEqual(scheduleWinLines(null), [])
-  assert.deepEqual(scheduleWinLines({ home_win: purse.home_win }), [])
+test('a game this coach is not in names the park and leaves the purse off', () => {
+  assert.equal(sideOf({ home_team_id: 'a', away_team_id: 'b' }, 'mine'), 'out')
+  assert.equal(placeStake('GOONIES', 'out', purse), 'AT GOONIES')
+  assert.equal(placeStake('GOONIES', 'out', null), 'AT GOONIES')
+  assert.equal(rewardLine(null, 'home'), 'THE REWARD DID NOT LOAD')
+  assert.equal(placeStake('GOONIES', 'home', null), 'AT YOUR FIELD · THE REWARD DID NOT LOAD')
+  assert.equal(placeStake('GOONIES', 'home', { home_win: purse.home_win }), 'AT YOUR FIELD · THE REWARD DID NOT LOAD')
 })
