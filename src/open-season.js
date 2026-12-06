@@ -3,7 +3,7 @@ import { closePopup, mountPopup } from './popup.js'
 import { WHY } from './why.js'
 import { CLUB_NAME_ERROR, CLUB_NAME_LIMIT, cleanClubName, clubNameOk } from './club-name.js'
 import { clockToMinute, localZone, windowMinutes } from './turn-clock.js'
-import { TURN_NOTES, seasonSlider } from './season-form.js'
+import { seasonSlider, sliderHeading } from './season-form.js'
 
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
 const FORM_ID = 'open-season-form'
@@ -31,7 +31,6 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
     practice: seasonSlider('practice').value,
     weeks: seasonSlider('weeks').value,
     rounds: seasonSlider('rounds').value,
-    devMode: false,
     anyTime: false,
     startHour: '6',
     startMinute: '00',
@@ -88,12 +87,9 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
       el('p', '', 'OFFICIAL GAME DAYS'),
       days,
       sliderField('practice', state.practice),
-      devModeField(),
-      el('p', '', 'DEV MODE ALLOWS UNLIMITED PRACTICE GAMES.'),
       sliderField('weeks', state.weeks),
       sliderField('rounds', state.rounds),
       sliderField('turn-hours', state.turnHours),
-      ...TURN_NOTES.map((line) => el('p', 'turn-note', line)),
       anyTimeField(),
     )
     if (!state.anyTime) {
@@ -177,7 +173,6 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
     state.practice = String(data.get('practice') || '')
     state.weeks = String(data.get('weeks') || '')
     state.rounds = String(data.get('rounds') || '')
-    state.devMode = data.get('dev-mode') === 'on'
     state.turnHours = String(data.get('turn-hours') || '')
     state.startHour = String(data.get('start-hour') || state.startHour)
     state.startMinute = String(data.get('start-minute') || state.startMinute)
@@ -187,21 +182,12 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
     state.endSuffix = String(data.get('end-suffix') || state.endSuffix)
   }
 
-  function devModeField() {
-    const input = document.createElement('input')
-    input.type = 'checkbox'
-    input.name = 'dev-mode'
-    input.checked = state.devMode
-    const wrap = el('label', 'tick')
-    wrap.append(el('span', '', 'DEV MODE'), input)
-    return wrap
-  }
-
   function sliderField(name, value) {
     const spec = seasonSlider(name)
     const current = whole(String(value), spec.min, spec.max) ?? spec.min
     const wrap = el('div', 'slider')
-    const title = el('label', 'slider-name', spec.label)
+    const head = el('div', 'slider-head')
+    const title = el('label', 'slider-name', sliderHeading(name))
     title.htmlFor = `season-${name}`
     const shown = el('span', 'slider-value', String(current))
     shown.setAttribute('aria-hidden', 'true')
@@ -217,10 +203,8 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
     input.addEventListener('input', () => {
       shown.textContent = input.value
     })
-    const scale = el('div', 'slider-scale')
-    scale.setAttribute('aria-hidden', 'true')
-    scale.append(el('span', '', String(spec.min)), el('span', '', String(spec.max)))
-    wrap.append(title, shown, input, scale)
+    head.append(title, shown)
+    wrap.append(head, input)
     return wrap
   }
 
@@ -237,7 +221,6 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
     const practice = whole(String(data.get('practice') || ''), practiceSpec.min, practiceSpec.max)
     const weeks = whole(String(data.get('weeks') || ''), weeksSpec.min, weeksSpec.max)
     const rounds = whole(String(data.get('rounds') || ''), roundsSpec.min, roundsSpec.max)
-    const devMode = data.get('dev-mode') === 'on'
     const anyTime = data.get('any-time') === 'on'
     const turnHours = whole(String(data.get('turn-hours') || ''), turnSpec.min, turnSpec.max)
     const startMinute = clockToMinute(data.get('start-hour'), data.get('start-minute'), data.get('start-suffix'))
@@ -247,7 +230,6 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
     state.practice = String(data.get('practice') || '')
     state.weeks = String(data.get('weeks') || '')
     state.rounds = String(data.get('rounds') || '')
-    state.devMode = devMode
     state.anyTime = anyTime
     state.turnHours = String(data.get('turn-hours') || '')
     state.startHour = String(data.get('start-hour') || state.startHour)
@@ -296,7 +278,7 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
       practice_every_days: practice,
       weeks,
       draft_rounds: rounds,
-      dev_mode: devMode,
+      dev_mode: false,
       interaction_any_time: anyTime,
       window_start_minute: anyTime ? null : startMinute,
       window_end_minute: anyTime ? null : endMinute,

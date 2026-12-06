@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { SEASON_SLIDERS, TURN_NOTES, seasonSlider } from './season-form.js'
+import { SEASON_SLIDERS, TURN_NOTES, seasonSlider, sliderHeading } from './season-form.js'
 
 test('open-season sliders keep the old defaults and limits', () => {
   assert.deepEqual(SEASON_SLIDERS.map((row) => [row.name, row.min, row.max, row.value]), [
@@ -14,7 +14,9 @@ test('open-season sliders keep the old defaults and limits', () => {
 })
 
 test('turn hours explains the clock, the window, and any time', () => {
-  const note = TURN_NOTES.join(' ')
+  const note = sliderHeading('turn-hours')
+  assert.equal(note, `TURN HOURS - ${TURN_NOTES.join(' ')}`)
+  assert.equal(sliderHeading('weeks'), 'WEEKS')
   assert.match(note, /TURN HOURS IS HOW LONG A COACH HAS ON THE CLOCK/)
   assert.match(note, /TURN CLOCK COUNTS THOSE HOURS ONLY WHILE THE DAILY WINDOW IS OPEN/)
   assert.match(note, /CLOCK PAUSES/)
