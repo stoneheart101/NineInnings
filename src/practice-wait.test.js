@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { clockLabel12 } from './forecast.js'
-import { neighborhoodPlayLabel, practiceGate, practiceRate, practiceWaitLabel } from './practice-wait.js'
+import { neighborhoodPlayLabel, practiceGate, practiceRate, practiceReadyAt, practiceWaitLabel } from './practice-wait.js'
 
 const NOW = Date.parse('2026-11-23T18:00:00.000Z')
 
@@ -23,16 +23,89 @@ test('the first practice in an active season is open', () => {
   assert.equal(gate.note, '')
 })
 
-test('a second practice inside the gap waits', () => {
+test('a second practice waits until the calendar morning', () => {
   const gate = practiceGate({
     status: 'active',
     everyDays: 2,
     lastPractice: '2026-11-23T15:00:00.000Z',
     now: NOW,
+    timeZone: 'UTC',
   })
   assert.equal(gate.open, false)
-  const ready = new Date(Date.parse('2026-11-23T15:00:00.000Z') + 2 * 24 * 60 * 60 * 1000)
+  const ready = new Date('2026-11-25T00:00:00.000Z')
   assert.equal(gate.note, `PRACTICE AGAIN ${clockLabel12(ready)}`)
+})
+
+test('a daily practice opens at the next midnight, not 24 hours later', () => {
+  const last = '2026-11-23T23:30:00.000Z'
+  const sameNight = practiceGate({
+    status: 'active',
+    everyDays: 1,
+    lastPractice: last,
+    now: Date.parse('2026-11-23T23:45:00.000Z'),
+    timeZone: 'UTC',
+  })
+  assert.equal(sameNight.open, false)
+  const morning = practiceGate({
+    status: 'active',
+    everyDays: 1,
+    lastPractice: last,
+    now: Date.parse('2026-11-24T00:05:00.000Z'),
+    timeZone: 'UTC',
+  })
+  assert.equal(morning.open, true)
+  assert.equal(morning.note, '')
+})
+
+test('a longer gap opens on that calendar morning', () => {
+  const waiting = practiceGate({
+    status: 'active',
+    everyDays: 3,
+    lastPractice: '2026-11-23T22:00:00.000Z',
+    now: Date.parse('2026-11-25T23:00:00.000Z'),
+    timeZone: 'UTC',
+  })
+  assert.equal(waiting.open, false)
+  assert.equal(waiting.note, practiceWaitLabel(new Date('2026-11-26T00:00:00.000Z')))
+  const open = practiceGate({
+    status: 'active',
+    everyDays: 3,
+    lastPractice: '2026-11-23T22:00:00.000Z',
+    now: Date.parse('2026-11-26T00:30:00.000Z'),
+    timeZone: 'UTC',
+  })
+  assert.equal(open.open, true)
+})
+
+test('the practice day follows the season timezone', () => {
+  assert.equal(
+    practiceReadyAt('2026-11-24T03:30:00.000Z', 1, 'America/New_York').toISOString(),
+    '2026-11-24T05:00:00.000Z',
+  )
+  const before = practiceGate({
+    status: 'active',
+    everyDays: 1,
+    lastPractice: '2026-11-24T03:30:00.000Z',
+    now: Date.parse('2026-11-24T04:30:00.000Z'),
+    timeZone: 'America/New_York',
+  })
+  assert.equal(before.open, false)
+  const ready = practiceGate({
+    status: 'active',
+    everyDays: 1,
+    lastPractice: '2026-11-24T03:30:00.000Z',
+    now: Date.parse('2026-11-24T05:00:00.000Z'),
+    timeZone: 'America/New_York',
+  })
+  assert.equal(ready.open, true)
+  assert.equal(
+    practiceReadyAt('2026-03-08T06:00:00.000Z', 1, 'America/New_York').toISOString(),
+    '2026-03-09T04:00:00.000Z',
+  )
+  assert.equal(
+    practiceReadyAt('2026-11-23T23:30:00.000Z', 1, 'Nope/Nope').toISOString(),
+    '2026-11-24T00:00:00.000Z',
+  )
 })
 
 test('the neighborhood link names the practice rate', () => {
@@ -65,6 +138,7 @@ test('a practice after the gap is open', () => {
     everyDays: 2,
     lastPractice: '2026-11-20T15:00:00.000Z',
     now: NOW,
+    timeZone: 'UTC',
   })
   assert.equal(gate.open, true)
   assert.equal(gate.note, '')

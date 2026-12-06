@@ -1,6 +1,7 @@
 import { supabase } from '../supabase.js'
 import { contentSkeleton } from '../skeleton.js'
 import { fetchHeld } from '../held-purse.js'
+import { clipboardMarks } from '../hidden-stats.js'
 import { kidStatGrid } from '../stat-color.js'
 import { barActions, closePopup, mountPopup, popupKind } from '../popup.js'
 import { markedTradeKids, tradeCompare } from '../trade-form.js'
@@ -82,6 +83,7 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
     loaded: false,
     held: { bottlecaps: 0, reputation: 0, trades: 0 },
     trades: [],
+    marks: new Map(),
     tradeKid: '',
     tradeOthers: [],
     tradeMarks: [],
@@ -330,7 +332,7 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
       actions.append(release)
     }
     if (actions.childNodes.length) head.append(barActions(actions))
-    card.append(head, kidStatGrid(kid.base_stats))
+    card.append(head, kidStatGrid(kid.base_stats, state.marks.get(kid.id)))
     if (kid.flavor) card.append(el('span', '', kid.flavor))
     const brought = perkLine(kid.home_perk)
     if (brought) card.append(el('span', '', brought))
@@ -881,7 +883,7 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
       paint()
       return
     }
-    const [kids, lineup, held, games, trades] = await Promise.all([
+    const [kids, lineup, held, games, trades, notes] = await Promise.all([
       supabase
         .from('players')
         .select('id, team_id, given_name, family_name, nickname, sex, flavor, base_stats, tryout_status, offer, penalty_until_game_id, home_perk, created_at')
@@ -905,10 +907,12 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
         .select('id, status, from_player_id, to_player_id')
         .eq('season_id', team.data.season_id)
         .in('status', ['open', 'accepted']),
+      supabase.from('coach_clipboard').select('player_id, stat_key'),
     ])
     if (prompt.dataset.paint !== token) return
     state.held = held
     state.trades = trades.error ? [] : (trades.data || [])
+    state.marks = notes.error ? new Map() : clipboardMarks(notes.data)
     state.gamesFailed = Boolean(games.error)
     state.games = games.error ? [] : (games.data || [])
     if (kids.error) {

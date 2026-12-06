@@ -31,7 +31,7 @@ Say so during a step’s review and that step uses your number instead.
 - Season length 8 weeks. Draft length 10 rounds.
 - Roster cap 15. Starting purse 20 bottlecaps and 10 reputation.
 - Official home win: 10 bottlecaps and 2 reputation. Official away win: 6 bottlecaps and 4 reputation. Those come from the stored win purse, 8 bottlecaps and 3 reputation. Practice: 1 bottlecap. A loss pays 0 and 0. A tie pays 0 and 0.
-- New kids: visible stats centered on 50, spread `initial_stat_variability` 18, clamped to 20–80. Hidden stats cluster around the matching visible stat and may sit above 80 or below 20. Hidden stats still stop at 1 and at 100. Kids already created keep the stats they have. The next change to how kids are rolled uses this clamp, including pool kids, recruits, and kids invented inside a practice game.
+- New kids: visible stats centered on 50, spread `initial_stat_variability` 18, clamped to 20–80. Each hidden stat clusters on its matching visible stat and stays within 20 of that number. A visible stat is rolled on its own. It is not the average of its hidden stats. Hidden stats may sit above 80 or below 20, and they still stop at 1 and at 100. Kids already created keep the stats they have. The next change to how kids are rolled uses this clamp, including pool kids, recruits, and kids invented inside a practice game.
 - Nickname chance 8%.
 - Weather: about 35% of days are not simply clear. Effect strength starts at 1.0. What a coach reads is a short weather report, in words. A list of percents is not the presentation.
 - Overpay penalty lasts until the next official win, a reputation gain, or a strong game from that kid, and never longer than 3 official games.

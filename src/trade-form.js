@@ -1,4 +1,5 @@
 import { clipboardShell, paintClipboard } from './clipboard.js'
+import { markedStatKeys } from './hidden-stats.js'
 import { kidStatGrid } from './stat-color.js'
 import { kidInTrade } from './voicemail.js'
 
@@ -50,7 +51,7 @@ function tradeSide(kid) {
   title.textContent = kid?.name || 'KID'
   const board = clipboardShell()
   paintClipboard(board, { rows: kid?.notes || [], failed: Boolean(kid?.notesFailed) })
-  side.append(title, kidStatGrid(kid?.stats), board)
+  side.append(title, kidStatGrid(kid?.stats, markedStatKeys(kid?.notes)), board)
   return side
 }
 

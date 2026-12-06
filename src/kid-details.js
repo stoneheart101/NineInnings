@@ -35,6 +35,7 @@ export function kidDetailBars(stats) {
   for (const bar of statBars(stats)) {
     const row = document.createElement('div')
     row.className = 'stat-bar'
+    row.dataset.stat = bar.key
     const label = document.createElement('span')
     label.className = 'stat-bar-label'
     label.textContent = bar.label

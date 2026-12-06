@@ -2,6 +2,7 @@ import { supabase } from '../supabase.js'
 import { contentSkeleton } from '../skeleton.js'
 import { fetchHeld } from '../held-purse.js'
 import { draftIsActive } from '../menu.js'
+import { clipboardMarks } from '../hidden-stats.js'
 import { kidStatGrid } from '../stat-color.js'
 import { clockLine, draftedKids, draftedLine, picksToggle, poolPick, turnAnnounceKey } from '../draft-board.js'
 import { nameClass, perkHelp, perkLine, withHomeStar } from '../home-perk.js'
@@ -61,6 +62,7 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
     seenId: '',
     games: [],
     gamesFailed: false,
+    marks: new Map(),
     clocks: [],
     pendingTurn: '',
   }
@@ -340,7 +342,7 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
     const row = el('div', 'drafted-kid')
     const name = el('span', nameClass(kid.home_perk), kid.name)
     withHomeStar(name, kid.home_perk)
-    row.append(name, kidStatGrid(kid.stats))
+    row.append(name, kidStatGrid(kid.stats, state.marks.get(kid.id)))
     return row
   }
 
@@ -365,7 +367,7 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
     if (pick.enabled) choose.addEventListener('click', () => onPick(kid.id))
     actions.append(choose)
     head.append(actions)
-    card.append(head, kidStatGrid(kid.base_stats))
+    card.append(head, kidStatGrid(kid.base_stats, state.marks.get(kid.id)))
     if (kid.flavor) card.append(el('span', '', kid.flavor))
     const brought = perkLine(kid.home_perk)
     if (brought) card.append(el('span', '', brought))
@@ -415,7 +417,7 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
       }
     }
     if (prompt.dataset.paint !== token) return
-    const [season, teams, draft, kids, games, clocks] = await Promise.all([
+    const [season, teams, draft, kids, games, clocks, notes] = await Promise.all([
       seasonDraftRow(),
       supabase
         .from('teams')
@@ -442,10 +444,12 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
         .from('turn_clocks')
         .select('id, kind, subject_id, team_id, due_at')
         .eq('season_id', seasonId),
+      supabase.from('coach_clipboard').select('player_id, stat_key'),
     ])
     if (prompt.dataset.paint !== token) return
     state.gamesFailed = Boolean(games.error)
     state.games = games.error ? [] : (games.data || [])
+    state.marks = notes.error ? new Map() : clipboardMarks(notes.data)
     state.clocks = clocks.error ? [] : (clocks.data || [])
     const failed = season.error || teams.error || draft.error || kids.error
     if (failed) {

@@ -1,4 +1,5 @@
 import { supabase } from '../supabase.js'
+import { clipboardMarks } from '../hidden-stats.js'
 import { kidStatGrid } from '../stat-color.js'
 import { clockLabel, clockLabel12, dayKey, deskForecast, weatherReport } from '../forecast.js'
 import { gameOpens, nextScheduleView, scheduleDays } from '../schedule-view.js'
@@ -128,6 +129,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     draftClosed: false,
     games: [],
     gamesFailed: false,
+    marks: new Map(),
     standings: [],
     standingsFailed: false,
     scrimmageBusy: false,
@@ -907,6 +909,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         lastPractice: lastPracticeAt(team.id),
         now: Date.now(),
         unlimited: Boolean(season?.dev_mode),
+        timeZone: season?.interaction_timezone || 'UTC',
       })
     const busy = state.scrimmageBusy
     const known = state.kids != null && !state.lineupFailed
@@ -1058,7 +1061,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
               markSeenCard(host, card)
               presentKid()
             }), kid.homePerk))
-            row.append(title, kidStatGrid(kid.stats))
+            row.append(title, kidStatGrid(kid.stats, state.marks.get(kid.id)))
             list.append(row)
           }
           card.append(list)
@@ -1593,7 +1596,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       }
     }
     if (actions.childNodes.length) head.append(barActions(actions))
-    card.append(head, kidStatGrid(kid.base_stats))
+    card.append(head, kidStatGrid(kid.base_stats, state.marks.get(kid.id)))
     if (kid.flavor) card.append(el('span', '', kid.flavor))
     const brought = perkLine(kid.home_perk)
     if (brought) card.append(el('span', '', brought))
@@ -1897,7 +1900,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       }
     }
     if (mine !== pull || host.dataset.paint !== token || !host.isConnected) return
-    const [season, teams, kids, draft, games, standings, lineup, locks, bids, trades, offers, passes, clocks, bidLog] = await Promise.all([
+    const [season, teams, kids, draft, games, standings, lineup, locks, bids, trades, offers, passes, clocks, bidLog, notes] = await Promise.all([
       seasonRow(),
       supabase
         .from('teams')
@@ -1954,9 +1957,11 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         .select('id, bid_id, season_id, team_id, bottlecaps, created_at')
         .eq('season_id', seasonId)
         .order('created_at', { ascending: true }),
+      supabase.from('coach_clipboard').select('player_id, stat_key'),
     ])
     if (mine !== pull || host.dataset.paint !== token || !host.isConnected) return
     state.userId = session.data.session?.user?.id ?? ''
+    state.marks = notes.error ? new Map() : clipboardMarks(notes.data)
     state.clocksFailed = Boolean(clocks.error)
     state.clocks = clocks.error ? [] : (clocks.data || [])
     state.kids = null

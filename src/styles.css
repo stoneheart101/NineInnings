@@ -1398,11 +1398,27 @@ button.kid-name {
 }
 
 .stat-bar-track {
+  position: relative;
   display: block;
   height: 0.7em;
   min-height: 10px;
   background: #1a1a1a;
   border: 1px solid #444;
+}
+
+.stat-dot {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 0.45em;
+  height: 0.45em;
+  min-width: 7px;
+  min-height: 7px;
+  border-radius: 50%;
+  background: #ffe14a;
+  border: 1px solid #111;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 
 .stat-bar-fill {

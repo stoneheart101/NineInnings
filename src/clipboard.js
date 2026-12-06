@@ -1,3 +1,5 @@
+import { hiddenDots, hiddenParent } from './hidden-stats.js'
+
 export const CLIPBOARD_FAILED = 'THE CLIPBOARD DID NOT LOAD'
 export const CLIPBOARD_EMPTY = 'NOTHING YET'
 
@@ -42,7 +44,9 @@ export function clipboardLine(row) {
   const name = clipboardLabel(row?.stat_key)
   const value = row?.stat_value
   if (!name) return ''
-  return Number.isInteger(value) ? `${name} ${value}` : name
+  const head = Number.isInteger(value) ? `${name} ${value}` : name
+  const parent = hiddenParent(row?.stat_key)
+  return parent ? `${head} (${parent.label})` : head
 }
 
 export function clipboardGroups(rows) {
@@ -86,4 +90,20 @@ export function paintClipboard(host, { rows = [], failed = false } = {}) {
   host.append(line('SCOUTED', 'clipboard-label'))
   if (!groups.scouted.length) host.append(line(CLIPBOARD_EMPTY))
   else for (const row of groups.scouted) host.append(line(clipboardLine(row)))
+}
+
+export function paintHiddenDots(root, rows) {
+  if (!root) return
+  root.querySelectorAll('.stat-dot').forEach((node) => node.remove())
+  const bars = root.querySelector('.stat-bars')
+  if (!bars) return
+  for (const dot of hiddenDots(rows)) {
+    const track = bars.querySelector(`[data-stat="${dot.stat}"] .stat-bar-track`)
+    if (!track) continue
+    const mark = document.createElement('span')
+    mark.className = 'stat-dot'
+    mark.style.left = `${dot.value}%`
+    mark.setAttribute('aria-hidden', 'true')
+    track.append(mark)
+  }
 }

@@ -1,4 +1,5 @@
 import { DRAFTED_STATS } from './draft-board.js'
+import { homeStar } from './home-perk.js'
 
 const STOPS = [
   [21, [214, 69, 69]],
@@ -20,12 +21,19 @@ export function statColor(value) {
   return `rgb(${rgb.join(' ')})`
 }
 
-export function statChip(label, value) {
+function knownStats(marked) {
+  if (!marked) return new Set()
+  if (marked instanceof Set) return marked
+  return new Set(marked)
+}
+
+export function statChip(label, value, marked = false) {
   const chip = document.createElement('span')
   chip.className = 'kid-stat'
   const name = document.createElement('span')
   name.className = 'stat-label'
   name.textContent = label
+  if (marked) name.append(homeStar())
   const num = document.createElement('span')
   num.className = 'stat-num'
   if (Number.isInteger(value)) {
@@ -38,9 +46,10 @@ export function statChip(label, value) {
   return chip
 }
 
-export function kidStatGrid(stats) {
+export function kidStatGrid(stats, marked) {
+  const known = knownStats(marked)
   const node = document.createElement('div')
   node.className = 'kid-stats'
-  for (const [stat, label] of DRAFTED_STATS) node.append(statChip(label, stats?.[stat]))
+  for (const [stat, label] of DRAFTED_STATS) node.append(statChip(label, stats?.[stat], known.has(stat)))
   return node
 }

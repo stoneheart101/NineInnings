@@ -1,4 +1,4 @@
-import { paintClipboard } from './clipboard.js'
+import { paintClipboard, paintHiddenDots } from './clipboard.js'
 import { supabase } from './supabase.js'
 
 export async function loadKidClipboard(playerId) {
@@ -16,5 +16,7 @@ export async function loadKidClipboard(playerId) {
   const still = document.querySelector('.popup')
   const box = still?.dataset.kidId === id ? still.querySelector('.clipboard') : null
   if (!box || box.dataset.load !== token) return
-  paintClipboard(box, { rows: error ? [] : data, failed: Boolean(error) })
+  const rows = error ? [] : data
+  paintClipboard(box, { rows, failed: Boolean(error) })
+  paintHiddenDots(still, rows)
 }
