@@ -27,6 +27,7 @@ import { placeLine, rewardLine, rewardVersions, rewardsReady, scheduleWinLines, 
 import { nameClass, perkHelp, perkLine, withHomeStar } from '../home-perk.js'
 import { CLUB_NAME_ERROR, CLUB_NAME_LIMIT, cleanClubName, clubNameOk } from '../club-name.js'
 import { kidNameButton, markSeenCard, showKidPopup } from '../kid-details.js'
+import { kidBlurb, saveKidPortrait } from '../kid-face.js'
 import { teamBoards } from '../teams-board.js'
 import { filterBar, sortedByStat, statSortRow } from '../stat-sort.js'
 import { contentSkeleton } from '../skeleton.js'
@@ -294,7 +295,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     else if (state.historyBid) historyPopup()
     else if (state.confirmBid) bidPopup()
     else if (state.confirmTryout) tryoutPopup()
-    else if (visible !== 'draft') presentKid()
+    else if (visible !== 'draft' && popupKind() !== 'portrait') presentKid()
     if (visible !== 'draft' && popupKind() === 'turn') closePopup()
     armTurnTick()
     revealRecruit()
@@ -567,8 +568,17 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       homeHelp: Boolean(perkLine(kid.home_perk)),
       games: state.games,
       gamesFailed: state.gamesFailed,
+      portrait: () => kid.portrait,
+      owned: Boolean(myTeam() && kid.team_id === myTeam().id),
+      onPick: myTeam() && kid.team_id === myTeam().id ? (picture) => saveFace(kid, picture) : null,
+      onRefresh() { paint() },
       onClose() { state.detailId = '' },
     })
+  }
+
+  async function saveFace(kid, picture) {
+    await saveKidPortrait(supabase, kid.id, picture)
+    kid.portrait = picture
   }
 
   function seasonBlock() {
@@ -1469,7 +1479,10 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       if (state.seenId === kid.id) card.classList.add('seen')
       const head = el('div', 'card-head')
       head.append(kidTitle(kidName(kid), kid.home_perk, nameClass(kid.home_perk, 'card-title'), () => openDetails(kid, card)))
-      card.append(head, el('p', 'card-wait', tryoutWaitLine(coachesLeft(kid))))
+      card.append(head)
+      const blurb = kidBlurb(kid)
+      if (blurb) card.append(blurb)
+      card.append(el('p', 'card-wait', tryoutWaitLine(coachesLeft(kid))))
       wrap.append(card)
     }
     return wrap
@@ -1487,8 +1500,10 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const team = myTeam()
     const leader = bid.high_team_id === team?.id
     const note = highBidNote(leader)
+    const blurb = kidBlurb(kid)
     if (note) {
       card.append(head)
+      if (blurb) card.append(blurb)
       if (state.bidError && state.bidKid === kid.id) card.append(el('p', 'alert', state.bidError))
       card.append(highBidButton(bid), el('p', 'card-wait high-bid', note))
       return card
@@ -1499,7 +1514,9 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const actions = el('div', 'card-actions')
     actions.append(choose)
     head.append(actions)
-    card.append(head, highBidButton(bid))
+    card.append(head)
+    if (blurb) card.append(blurb)
+    card.append(highBidButton(bid))
     if (!coachPrice(kid)) card.append(el('p', 'alert', 'THE PRICE DID NOT LOAD'))
     if (state.bidError && state.bidKid === kid.id) card.append(el('p', 'alert', state.bidError))
     if (offer.why) card.append(el('p', 'why', offer.why))
@@ -1597,7 +1614,8 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     }
     if (actions.childNodes.length) head.append(barActions(actions))
     card.append(head, kidStatGrid(kid.base_stats, state.marks.get(kid.id)))
-    if (kid.flavor) card.append(el('span', '', kid.flavor))
+    const face = kidBlurb(kid)
+    if (face) card.append(face)
     const brought = perkLine(kid.home_perk)
     if (brought) card.append(el('span', '', brought))
     if (!passed && kid.offer && kid.offer !== 'tryout') {
@@ -1909,7 +1927,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         .order('created_at', { ascending: true }),
       supabase
         .from('players')
-        .select('id, team_id, given_name, family_name, nickname, sex, flavor, base_stats, offer, reputation_cost, bottlecap_cost, preference, home_perk, settings_version, created_at')
+        .select('id, team_id, given_name, family_name, nickname, sex, flavor, base_stats, offer, reputation_cost, bottlecap_cost, preference, home_perk, portrait, settings_version, created_at')
         .eq('season_id', seasonId)
         .order('created_at', { ascending: true })
         .order('id', { ascending: true }),

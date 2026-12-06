@@ -1,9 +1,44 @@
 import { clipboardShell, paintClipboard } from './clipboard.js'
+import { kidFace, openPortraitLibrary, portraitId } from './kid-face.js'
 import { homeStar } from './home-perk.js'
 import { closePopup, mountPopup, popupKind, replacePopupBody } from './popup.js'
 import { statColor } from './stat-color.js'
 
 let quietClose = false
+let holdKid = false
+
+function shownPortrait({ id, sex, portrait }) {
+  const stored = typeof portrait === 'function' ? portrait() : portrait
+  return portraitId({ id, sex, portrait: stored || '' })
+}
+
+function placeDetailFace(node) {
+  const head = document.querySelector('.popup.card .card-head')
+  if (!head) return
+  head.querySelectorAll('.kid-face').forEach((old) => old.remove())
+  if (node) head.append(node)
+}
+
+function detailFace(args) {
+  const picture = shownPortrait(args)
+  const kid = { id: args.id, sex: args.sex, portrait: picture }
+  if (!(args.owned && args.onPick)) return kidFace(kid)
+  return kidFace(kid, {
+    onPick() {
+      holdKid = true
+      openPortraitLibrary({
+        sex: args.sex,
+        current: picture,
+        onChoose: args.onPick,
+        onClose() {
+          holdKid = false
+          if (args.onRefresh) args.onRefresh()
+          else showKidPopup(args)
+        },
+      })
+    },
+  })
+}
 
 export const KID_STATS = [
   ['contact', 'CONTACT'],
@@ -262,7 +297,8 @@ function markKidTitle(homeHelp) {
   if (homeHelp) heading.append(homeStar())
 }
 
-export function showKidPopup({ id, name, stats, sex, perk, help, homeHelp, position, games, gamesFailed, onClose }) {
+export function showKidPopup({ id, name, stats, sex, perk, help, homeHelp, position, games, gamesFailed, onClose, portrait, owned, onPick, onRefresh }) {
+  const args = { id, name, stats, sex, perk, help, homeHelp, position, games, gamesFailed, onClose, portrait, owned, onPick, onRefresh }
   const title = name || 'KID'
   const helped = Boolean(homeHelp)
   const playedFailed = Boolean(gamesFailed)
@@ -275,6 +311,7 @@ export function showKidPopup({ id, name, stats, sex, perk, help, homeHelp, posit
     open.setAttribute('aria-label', title)
     markKidTitle(helped)
     replacePopupBody(body())
+    placeDetailFace(detailFace(args))
     requestClipboard(id)
     requestTrade(id)
     requestBat(id)
@@ -288,13 +325,14 @@ export function showKidPopup({ id, name, stats, sex, perk, help, homeHelp, posit
       content: body(),
       actions: [{ label: 'CLOSE', onClick() { closePopup() } }],
       onClose() {
-        if (quietClose) return
+        if (quietClose || holdKid) return
         onClose?.()
       },
     })
     const opened = document.querySelector('.popup')
     if (opened && id) opened.dataset.kidId = id
     markKidTitle(helped)
+    placeDetailFace(detailFace(args))
     requestClipboard(id)
     requestTrade(id)
     requestBat(id)

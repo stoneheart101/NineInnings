@@ -1110,6 +1110,62 @@ span.home-star {
   white-space: normal;
 }
 
+.kid-blurb {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.kid-blurb > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+button.kid-face,
+img.kid-face {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  padding: 0;
+  line-height: 0;
+  image-rendering: pixelated;
+}
+
+button.kid-face img,
+.popup-body .face-grid img {
+  width: 64px;
+  height: 64px;
+  display: block;
+  image-rendering: pixelated;
+}
+
+.face-library {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+
+.face-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.popup-body .face-grid button {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  padding: 0;
+  line-height: 0;
+}
+
+.popup-body .face-grid button.on {
+  outline: 2px solid var(--mark);
+  outline-offset: 1px;
+}
+
 .card-actions {
   display: flex;
   flex: 1 1 auto;
@@ -1571,7 +1627,8 @@ button.kid-name {
     text-underline-offset: 0.12em;
   }
 
-  .card .card-bar {
+  .card .card-bar,
+  .card .card-head button.kid-face {
     text-decoration: none;
   }
 }

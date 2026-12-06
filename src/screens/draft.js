@@ -9,6 +9,7 @@ import { nameClass, perkHelp, perkLine, withHomeStar } from '../home-perk.js'
 import { closePopup, mountPopup, popupKind } from '../popup.js'
 import { countdownFromStamp, stampTurn } from '../turn-clock.js'
 import { kidNameButton, markSeenCard, showKidPopup } from '../kid-details.js'
+import { kidBlurb } from '../kid-face.js'
 import { sortedByStat, statSortRow } from '../stat-sort.js'
 
 function el(tag, className, text) {
@@ -225,6 +226,7 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
       homeHelp: Boolean(perkLine(kid.home_perk)),
       games: state.games,
       gamesFailed: state.gamesFailed,
+      portrait: () => kid.portrait,
       onClose() {
         state.detailId = ''
         announceTurn()
@@ -368,7 +370,8 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
     actions.append(choose)
     head.append(actions)
     card.append(head, kidStatGrid(kid.base_stats, state.marks.get(kid.id)))
-    if (kid.flavor) card.append(el('span', '', kid.flavor))
+    const blurb = kidBlurb(kid)
+    if (blurb) card.append(blurb)
     const brought = perkLine(kid.home_perk)
     if (brought) card.append(el('span', '', brought))
     if (state.pickError && state.pickKid === kid.id) card.append(el('p', 'alert', state.pickError))
@@ -431,7 +434,7 @@ export function renderDraft(prompt, { seasonId, setTeam, onDesk, onLeave, headin
         .maybeSingle(),
       supabase
         .from('players')
-        .select('id, team_id, given_name, family_name, nickname, sex, flavor, base_stats, home_perk, created_at')
+        .select('id, team_id, given_name, family_name, nickname, sex, flavor, base_stats, home_perk, portrait, created_at')
         .eq('season_id', seasonId)
         .order('family_name', { ascending: true })
         .order('given_name', { ascending: true })

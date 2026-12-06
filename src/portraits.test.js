@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { PORTRAITS } from './portraits.js'
+import { portraitGroups, portraitId, portraitMix, portraitUrl } from './kid-face.js'
+
+const SAMPLE = [
+  { id: 'girl-1', sex: 'F' },
+  { id: 'girl-2', sex: 'F' },
+  { id: 'boy-1', sex: 'M' },
+]
+
+test('the library is 200 pictures, half girls and half boys', () => {
+  assert.equal(PORTRAITS.length, 200)
+  assert.equal(new Set(PORTRAITS.map((row) => row.id)).size, 200)
+  assert.equal(PORTRAITS.filter((row) => row.sex === 'F').length, 100)
+  assert.equal(PORTRAITS.filter((row) => row.sex === 'M').length, 100)
+  assert.equal(PORTRAITS[0].id, 'a001')
+  assert.equal(PORTRAITS[0].sex, 'F')
+  assert.equal(PORTRAITS[1].sex, 'M')
+  assert.equal(PORTRAITS[199].id, 'b100')
+  assert.equal(PORTRAITS[199].sex, 'M')
+})
+
+test('each picture file is a 64 by 64 png', () => {
+  let bytes = 0
+  for (const row of PORTRAITS) {
+    const file = readFileSync(new URL(`../public/portraits/${row.id}.png`, import.meta.url))
+    assert.equal(file.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+    assert.equal(file.readUInt32BE(16), 64)
+    assert.equal(file.readUInt32BE(20), 64)
+    bytes += file.length
+  }
+  assert.equal(bytes, 487199)
+})
+
+test('a stored picture wins, and a missing one follows the sex', () => {
+  assert.equal(portraitId({ id: 'kid', sex: 'F', portrait: 'boy-1' }, SAMPLE), 'boy-1')
+  assert.equal(portraitId({ id: 'kid', sex: 'F', portrait: 'nope' }, SAMPLE), portraitId({ id: 'kid', sex: 'F' }, SAMPLE))
+  assert.equal(portraitId({ id: 'kid', sex: 'M' }, SAMPLE), 'boy-1')
+  assert.equal(portraitId({ id: 'kid', sex: 'F' }, SAMPLE).startsWith('girl'), true)
+  assert.equal(portraitId({ id: 'kid', sex: 'F' }, SAMPLE), portraitId({ id: 'kid', sex: 'F' }, SAMPLE))
+  assert.equal(portraitId({ id: 'kid', sex: 'X' }, SAMPLE), '')
+  assert.equal(portraitMix('kid'), portraitMix('kid'))
+})
+
+test('a picture address stays under the site and refuses an unknown id', () => {
+  assert.equal(portraitUrl('a001', '/NineInnings/'), '/NineInnings/portraits/a001.png')
+  assert.equal(portraitUrl('a001', '/'), '/portraits/a001.png')
+  assert.equal(portraitUrl('nope', '/'), '')
+  assert.equal(portraitUrl('../a001', '/'), '')
+})
+
+test('the library leads with this kid\'s sex', () => {
+  const girls = portraitGroups('F', SAMPLE)
+  const boys = portraitGroups('M', SAMPLE)
+  assert.deepEqual(girls.map((group) => group[0]), ['GIRLS', 'BOYS'])
+  assert.deepEqual(boys.map((group) => group[0]), ['BOYS', 'GIRLS'])
+  assert.equal(girls[0][1].length, 2)
+  assert.equal(boys[0][1].length, 1)
+})

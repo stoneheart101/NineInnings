@@ -49,6 +49,7 @@ export function listedKid({ kids, cards, id, name }) {
       stats: listedStats(player.base_stats),
       sex: listedSex(player.sex),
       perk: player.home_perk || null,
+      portrait: typeof player.portrait === 'string' ? player.portrait : '',
     }
   }
   const slot = cardSlot(cards, id)
@@ -58,10 +59,11 @@ export function listedKid({ kids, cards, id, name }) {
     stats: listedStats(slot?.base_stats),
     sex: listedSex(slot?.sex),
     perk: null,
+    portrait: '',
   }
 }
 
-export function openListedKid({ kids, cards, games, gamesFailed, id, name, onClose }) {
+export function openListedKid({ kids, cards, games, gamesFailed, id, name, onClose, owned, onPick, onRefresh }) {
   const kid = listedKid({ kids, cards, id, name })
   const help = perkLine(kid.perk)
   showKidPopup({
@@ -74,6 +76,13 @@ export function openListedKid({ kids, cards, games, gamesFailed, id, name, onClo
     homeHelp: Boolean(help),
     games,
     gamesFailed,
+    portrait: () => {
+      const player = (kids || []).find((row) => sameId(row?.id, id))
+      return player?.portrait || ''
+    },
+    owned: Boolean(owned),
+    onPick,
+    onRefresh,
     onClose,
   })
 }

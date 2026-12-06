@@ -141,6 +141,7 @@ export function perkChoices(kids) {
       stats: kid.base_stats || null,
       nickname: kid.nickname || '',
       perk: kid.home_perk || '',
+      portrait: kid.portrait || '',
     })
     held.set(perk.id, names)
   }

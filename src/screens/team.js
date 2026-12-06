@@ -12,6 +12,7 @@ import { hideToast, showToast } from '../toast.js'
 import { teamTabRow } from '../team-tabs.js'
 import { nameClass, perkHelp, perkLine, withHomeStar } from '../home-perk.js'
 import { kidNameButton, markSeenCard, showKidPopup } from '../kid-details.js'
+import { kidBlurb, openPortraitLibrary, portraitId, saveKidPortrait } from '../kid-face.js'
 import { sortedByStat, statSortRow } from '../stat-sort.js'
 import { choiceLabel } from '../lineup-pick.js'
 
@@ -123,7 +124,7 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
     if (prompt.dataset.paint !== token) return
     if (state.busy || state.lineupBusy) showToast(WHY.rosterChange, token)
     else hideToast(token)
-    if (popupKind() !== 'coach' && popupKind() !== 'season' && popupKind() !== 'kid' && popupKind() !== 'join' && popupKind() !== 'trade') closePopup()
+    if (popupKind() !== 'coach' && popupKind() !== 'season' && popupKind() !== 'kid' && popupKind() !== 'join' && popupKind() !== 'trade' && popupKind() !== 'portrait') closePopup()
     prompt.replaceChildren()
     const box = el('div', 'choices')
 
@@ -217,9 +218,23 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
           paint()
         },
       })
-    } else {
+    } else if (popupKind() !== 'portrait') {
       presentKid()
     }
+  }
+
+  async function saveFace(kid, picture) {
+    await saveKidPortrait(supabase, kid.id, picture)
+    kid.portrait = picture
+  }
+
+  function changeFace(kid) {
+    openPortraitLibrary({
+      sex: kid.sex,
+      current: portraitId(kid),
+      onChoose: (picture) => saveFace(kid, picture),
+      onClose() { paint() },
+    })
   }
 
   function presentKid() {
@@ -240,6 +255,10 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
       position: detailPosition(kid),
       games: state.games,
       gamesFailed: state.gamesFailed,
+      portrait: () => kid.portrait,
+      owned: state.mine,
+      onPick: state.mine ? (picture) => saveFace(kid, picture) : null,
+      onRefresh() { paint() },
       onClose() { state.detailId = '' },
     })
   }
@@ -333,7 +352,8 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
     }
     if (actions.childNodes.length) head.append(barActions(actions))
     card.append(head, kidStatGrid(kid.base_stats, state.marks.get(kid.id)))
-    if (kid.flavor) card.append(el('span', '', kid.flavor))
+    const blurb = kidBlurb(kid, state.mine ? { onPick: () => changeFace(kid) } : {})
+    if (blurb) card.append(blurb)
     const brought = perkLine(kid.home_perk)
     if (brought) card.append(el('span', '', brought))
     if (kid.tryout_status === 'playing' && kid.offer === 'tryout') {
@@ -886,7 +906,7 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
     const [kids, lineup, held, games, trades, notes] = await Promise.all([
       supabase
         .from('players')
-        .select('id, team_id, given_name, family_name, nickname, sex, flavor, base_stats, tryout_status, offer, penalty_until_game_id, home_perk, created_at')
+        .select('id, team_id, given_name, family_name, nickname, sex, flavor, base_stats, tryout_status, offer, penalty_until_game_id, home_perk, portrait, created_at')
         .eq('team_id', teamId)
         .eq('season_id', team.data.season_id)
         .order('family_name', { ascending: true })

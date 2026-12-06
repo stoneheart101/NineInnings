@@ -5,6 +5,7 @@ import { WHY } from '../why.js'
 import { HOME_PERKS, KID_FIELD_HEAD, fieldIntro, kidFieldNote, perkById, perkChoices, perkHelp, perkLine } from '../home-perk.js'
 import { teamTabRow } from '../team-tabs.js'
 import { showKidPopup } from '../kid-details.js'
+import { saveKidPortrait } from '../kid-face.js'
 import { contentSkeleton } from '../skeleton.js'
 
 function el(tag, className, text) {
@@ -42,7 +43,7 @@ export function renderHomeField(prompt, { teamId, setTeam, onDesk, onLeave, onOp
 
   function paint() {
     if (prompt.dataset.paint !== token) return
-    if (popupKind() !== 'coach' && popupKind() !== 'season' && popupKind() !== 'join' && popupKind() !== 'kid') closePopup()
+    if (popupKind() !== 'coach' && popupKind() !== 'season' && popupKind() !== 'join' && popupKind() !== 'kid' && popupKind() !== 'portrait') closePopup()
     prompt.replaceChildren()
     const box = el('div', 'choices')
 
@@ -84,7 +85,7 @@ export function renderHomeField(prompt, { teamId, setTeam, onDesk, onLeave, onOp
     if (state.error) box.append(el('p', 'alert', state.error))
     if (box.childNodes.length) prompt.append(box)
     prompt.append(fieldBlock())
-    presentKid()
+    if (popupKind() !== 'portrait') presentKid()
   }
 
   function presentKid() {
@@ -104,8 +105,19 @@ export function renderHomeField(prompt, { teamId, setTeam, onDesk, onLeave, onOp
       homeHelp: Boolean(perkLine(kid.perk)),
       games: state.games,
       gamesFailed: state.gamesFailed,
+      portrait: () => kid.portrait,
+      owned: state.mine,
+      onPick: state.mine ? (picture) => saveFace(kid, picture) : null,
+      onRefresh() { paint() },
       onClose() { state.detailKid = null },
     })
+  }
+
+  async function saveFace(kid, picture) {
+    await saveKidPortrait(supabase, kid.id, picture)
+    kid.portrait = picture
+    const row = state.kids.find((item) => item.id === kid.id)
+    if (row) row.portrait = picture
   }
 
   function fieldBlock() {
@@ -236,7 +248,7 @@ export function renderHomeField(prompt, { teamId, setTeam, onDesk, onLeave, onOp
     const [kids, held, games] = await Promise.all([
       supabase
         .from('players')
-        .select('id, given_name, family_name, nickname, sex, base_stats, home_perk')
+        .select('id, given_name, family_name, nickname, sex, base_stats, home_perk, portrait')
         .eq('team_id', teamId)
         .eq('season_id', team.data.season_id),
       fetchHeld(supabase, teamId),

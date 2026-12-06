@@ -5,6 +5,7 @@ import { clockLabel } from '../forecast.js'
 import { headed, lineupNodes, reviewNotes, scoreNodes, sidedTitle, usedNodes } from '../summary.js'
 import { narrativeTeamOrder, recapParts } from '../recap.js'
 import { openListedKid } from '../kid-open.js'
+import { saveKidPortrait } from '../kid-face.js'
 import { historyBlocks } from '../lineup-card.js'
 import { homePerkForGame, homePerkIdsForGame } from '../home-perk.js'
 import { forfeitCall } from '../forfeit.js'
@@ -141,6 +142,8 @@ export function renderReport(prompt, { gameId, setTeam, onDesk }) {
   }
 
   function onKid(playerId, name) {
+    const player = state.kids.find((row) => row.id === playerId)
+    const owned = Boolean(player && state.myTeam && player.team_id === state.myTeam.id)
     openListedKid({
       kids: state.kids,
       cards: state.lineups,
@@ -148,6 +151,11 @@ export function renderReport(prompt, { gameId, setTeam, onDesk }) {
       gamesFailed: state.gamesFailed,
       id: playerId,
       name,
+      owned,
+      onPick: owned ? async (picture) => {
+        await saveKidPortrait(supabase, playerId, picture)
+        player.portrait = picture
+      } : null,
     })
   }
 
@@ -197,7 +205,7 @@ export function renderReport(prompt, { gameId, setTeam, onDesk }) {
       supabase.from('seasons').select('id, name').eq('id', state.game.season_id).maybeSingle(),
       supabase.from('teams').select('id, name, coach_id, bottlecaps, reputation, home_perk').eq('season_id', state.game.season_id).order('created_at', { ascending: true }),
       supabase.from('players').select('home_perk').eq('team_id', state.game.home_team_id).not('home_perk', 'is', null),
-      supabase.from('players').select('id, given_name, family_name, nickname, sex, base_stats, home_perk, team_id').eq('season_id', state.game.season_id),
+      supabase.from('players').select('id, given_name, family_name, nickname, sex, base_stats, home_perk, team_id, portrait').eq('season_id', state.game.season_id),
       supabase.from('games').select('id, result').eq('season_id', state.game.season_id),
     ])
     if (prompt.dataset.paint !== token) return
