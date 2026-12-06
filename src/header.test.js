@@ -94,6 +94,22 @@ test('several forming seasons stay one join action', () => {
   assert.deepEqual(blocks[2].seasons.map((season) => season.id), ['fall', 'spring'])
 })
 
+test('admin sits in the coach menu only when this coach is the admin', () => {
+  const plain = coachMenuBlocks({
+    seasons: [{ id: 'mine', name: 'WINTER', status: 'active' }],
+    seasonId: 'mine',
+    joins: [{ id: 'fall', name: 'FALL', status: 'forming' }],
+  })
+  assert.equal(plain.some((block) => block.kind === 'admin'), false)
+  const admin = coachMenuBlocks({
+    seasons: [{ id: 'mine', name: 'WINTER', status: 'active' }],
+    seasonId: 'mine',
+    joins: [{ id: 'fall', name: 'FALL', status: 'forming' }],
+    admin: true,
+  })
+  assert.deepEqual(admin.map((block) => block.kind), ['seasons', 'open', 'join', 'admin', 'sign-out'])
+})
+
 test('a coach who is already in every forming season does not see join', () => {
   const blocks = coachMenuBlocks({
     seasons: [{ id: 'fall', name: 'FALL', status: 'forming' }],

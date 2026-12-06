@@ -219,6 +219,15 @@ export function drawField(root, { onSignOut } = {}) {
         })
         body.append(joinSeason)
       }
+      if (block.kind === 'admin') {
+        const admin = el('button', '', 'ADMIN')
+        admin.type = 'button'
+        admin.addEventListener('click', () => {
+          closeCoachMenu()
+          details.onAdmin?.()
+        })
+        body.append(admin)
+      }
       if (block.kind === 'sign-out') {
         const signOut = el('button', 'coach-sign-out', 'SIGN OUT')
         signOut.type = 'button'

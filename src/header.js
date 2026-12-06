@@ -47,6 +47,7 @@ export function coachMenuBlocks(details) {
   blocks.push({ kind: 'open' })
   const joins = (Array.isArray(details?.joins) ? details.joins : []).filter((season) => season?.id)
   if (joins.length) blocks.push({ kind: 'join', seasons: joins })
+  if (details?.admin) blocks.push({ kind: 'admin' })
   blocks.push({ kind: 'sign-out' })
   return blocks
 }

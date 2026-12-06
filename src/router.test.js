@@ -5,6 +5,12 @@ import { routeFromHash } from './router.js'
 const GAME = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
 const SEASON = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 
+test('the admin desk is its own route', () => {
+  assert.equal(routeFromHash('#/admin'), '/admin')
+  assert.equal(routeFromHash('#/admin?stay=1'), '/admin')
+  assert.equal(routeFromHash('#/admin/extra'), '/')
+})
+
 test('home field is a team route', () => {
   const team = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
   assert.equal(routeFromHash(`#/teams/${team}/field`), `/teams/${team}/field`)

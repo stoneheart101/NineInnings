@@ -12,6 +12,7 @@ import { renderClubhouse } from './screens/clubhouse.js'
 import { renderHomeField } from './screens/home-field.js'
 import { closeMatchup, renderMatchup } from './screens/matchup.js'
 import { renderReport } from './screens/report.js'
+import { closeAdmin, renderAdmin } from './screens/admin.js'
 import { closePopup } from './popup.js'
 import { openSeasonPopup } from './open-season.js'
 import { openJoinPopup } from './join-season.js'
@@ -34,6 +35,7 @@ let headerTeamName = ''
 let openSeasonLabel = ''
 let coachSeasons = null
 let coachJoins = []
+let coachAdmin = false
 let seasonsRequest = 0
 let rememberedSeasonId = ''
 let rememberedTeamId = ''
@@ -63,6 +65,7 @@ function coachDetails() {
   return {
     seasons: coachSeasons,
     joins: coachJoins,
+    admin: coachAdmin,
     seasonId: openSeasonIdFor(route),
     onPickSeason(season) {
       const current = openSeasonIdFor(routeFromHash(window.location.hash))
@@ -94,6 +97,9 @@ function coachDetails() {
           reopen?.()
         },
       })
+    },
+    onAdmin() {
+      go('/admin')
     },
   }
 }
@@ -278,15 +284,21 @@ async function refreshSeasons() {
   if (!userId) {
     coachSeasons = []
     coachJoins = []
+    coachAdmin = false
     if (coachName) setCoach(coachName, coachDetails())
     return
   }
-  const [seasons, teams] = await Promise.all([
+  const [seasons, teams, admin] = await Promise.all([
     supabase.from('seasons').select('id, name, status, commissioner_id').order('created_at', { ascending: false }),
     supabase.from('teams').select('season_id').eq('coach_id', userId),
+    supabase.rpc('caller_is_admin'),
   ])
   if (request !== seasonsRequest) return
-  if (seasons.error || teams.error) return
+  coachAdmin = admin.data === true
+  if (seasons.error || teams.error) {
+    if (coachName) setCoach(coachName, coachDetails())
+    return
+  }
   const teamSeasonIds = (teams.data || []).map((row) => row.season_id)
   const listed = seasons.data || []
   coachSeasons = seasonsForCoach(listed, userId, teamSeasonIds).map((row) => ({
@@ -329,6 +341,7 @@ function renderDesk() {
   closeTeam()
   closeMatchup()
   closeMessages()
+  closeAdmin()
   if (!coachName) {
     closeSeason()
     closeSeasonList()
@@ -338,6 +351,21 @@ function renderDesk() {
   }
   const route = routeFromHash(window.location.hash)
   const place = placeFromRoute(route)
+  if (place === 'admin') {
+    setCoach(coachName, coachDetails())
+    applyTabs()
+    renderAdmin(prompt, {
+      openSeasonId: rememberedSeasonId,
+      onRefuse() {
+        go('/seasons')
+      },
+      onDeleted(seasonId) {
+        if (seasonId && seasonId === rememberedSeasonId) leaveToDash(seasonId)
+        else refreshSeasons()
+      },
+    })
+    return
+  }
   if (place === 'list') setTeam(null)
   else paintTeam(null)
   setCoach(coachName, coachDetails())
@@ -506,7 +534,9 @@ supabase.auth.onAuthStateChange((event, session) => {
       closeSeasonList()
       closeMatchup()
       closeMessages()
+      closeAdmin()
       closePopup()
+      coachAdmin = false
       mailToken += 1
       watchMail('')
       setMail(false)

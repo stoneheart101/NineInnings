@@ -73,6 +73,7 @@ export function teamTabs(teamId = '') {
 
 export function placeFromRoute(route) {
   if (route === '/' || route === '/seasons') return 'list'
+  if (route === '/admin') return 'admin'
   if (typeof route !== 'string') return 'list'
   if (/^\/seasons\/[^/]+\/draft$/.test(route)) return 'draft'
   if (/^\/seasons\/[^/]+\/recruiting$/.test(route)) return 'recruiting'

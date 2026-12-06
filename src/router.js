@@ -14,6 +14,7 @@ export function routeFromHash(hash) {
     return null
   }
   const path = raw.split('?')[0]
+  if (path === '/admin') return '/admin'
   if (path === '/seasons') return '/seasons'
   if (/^\/seasons\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/(draft|recruiting|messages))?$/i.test(path)) return path
   if (/^\/teams\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/(clubhouse|field))?$/i.test(path)) return path

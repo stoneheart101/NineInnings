@@ -9,6 +9,13 @@ function tab(menu, id) {
   return menu.find((item) => item.id === id)
 }
 
+test('the admin page is not a desk tab', () => {
+  assert.equal(placeFromRoute('/admin'), 'admin')
+  const menu = deskMenu({ place: 'admin' })
+  assert.deepEqual(menu.map((item) => item.label), ['DASH'])
+  assert.equal(menu[0].on, false)
+})
+
 test('an empty dash shows DASH and hides the season and the team', () => {
   const menu = deskMenu({ place: 'list' })
   assert.deepEqual(menu.map((item) => item.label), ['DASH'])
