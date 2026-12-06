@@ -526,9 +526,62 @@ input:focus-visible {
   accent-color: var(--mark);
 }
 
-input.num {
-  width: 6ch;
-  flex: 0 0 6ch;
+.open-season .slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 12px;
+  row-gap: 0;
+  width: 100%;
+  margin: 8px 0 4px;
+}
+
+.open-season .slider-name {
+  margin: 0;
+  min-width: 0;
+}
+
+.open-season .slider-value {
+  color: var(--mark);
+  text-align: right;
+}
+
+.open-season input.slider-range {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 2.2em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--mark);
+  flex: none;
+}
+
+.open-season .slider-scale {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.open-season label.tick {
+  align-items: center;
+  width: 100%;
+}
+
+.open-season label.tick input {
+  width: 1.15em;
+  height: 1.15em;
+  flex: 0 0 auto;
+  border: 0;
+  padding: 0;
+  accent-color: var(--mark);
+}
+
+.open-season p.turn-note {
+  margin: 0.35em 0;
+  max-width: 62ch;
 }
 
 .season-list,
@@ -1782,9 +1835,14 @@ button.team-mark {
     min-height: 44px;
   }
 
-  .days label {
+  .days label,
+  .open-season label.tick {
     min-height: 44px;
     align-items: center;
+  }
+
+  .open-season input.slider-range {
+    height: 44px;
   }
 
   .lineup-slot select,

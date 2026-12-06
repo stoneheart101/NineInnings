@@ -3,6 +3,7 @@ import { closePopup, mountPopup } from './popup.js'
 import { WHY } from './why.js'
 import { CLUB_NAME_ERROR, CLUB_NAME_LIMIT, cleanClubName, clubNameOk } from './club-name.js'
 import { clockToMinute, localZone, windowMinutes } from './turn-clock.js'
+import { TURN_NOTES, seasonSlider } from './season-form.js'
 
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
 const FORM_ID = 'open-season-form'
@@ -27,9 +28,9 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
     error: '',
     name: '',
     days: [],
-    practice: '1',
-    weeks: '8',
-    rounds: '10',
+    practice: seasonSlider('practice').value,
+    weeks: seasonSlider('weeks').value,
+    rounds: seasonSlider('rounds').value,
     devMode: false,
     anyTime: false,
     startHour: '6',
@@ -38,7 +39,7 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
     endHour: '8',
     endMinute: '00',
     endSuffix: 'PM',
-    turnHours: '4',
+    turnHours: seasonSlider('turn-hours').value,
   }
 
   function show() {
@@ -86,14 +87,14 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
       nameLabel,
       el('p', '', 'OFFICIAL GAME DAYS'),
       days,
-      numberField('practice', 'PRACTICE EVERY', state.practice, 1, 14),
+      sliderField('practice', state.practice),
       devModeField(),
       el('p', '', 'DEV MODE ALLOWS UNLIMITED PRACTICE GAMES.'),
-      numberField('weeks', 'WEEKS', state.weeks, 1, 20),
-      numberField('rounds', 'DRAFT ROUNDS', state.rounds, 9, 15),
-      numberField('turn-hours', 'TURN HOURS', state.turnHours, 1, 24),
+      sliderField('weeks', state.weeks),
+      sliderField('rounds', state.rounds),
+      sliderField('turn-hours', state.turnHours),
+      ...TURN_NOTES.map((line) => el('p', 'turn-note', line)),
       anyTimeField(),
-      el('p', '', 'THE TURN CLOCK COUNTS ONLY INSIDE THE WINDOW. A COACH CAN STILL ACT OUTSIDE IT.'),
     )
     if (!state.anyTime) {
       node.append(
@@ -117,8 +118,8 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
       keepForm()
       show()
     })
-    const wrap = el('label')
-    wrap.append(input, el('span', '', 'ANY TIME'))
+    const wrap = el('label', 'tick')
+    wrap.append(el('span', '', 'ANY TIME'), input)
     return wrap
   }
 
@@ -191,23 +192,35 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
     input.type = 'checkbox'
     input.name = 'dev-mode'
     input.checked = state.devMode
-    const wrap = el('label')
-    wrap.append(input, el('span', '', 'DEV MODE'))
+    const wrap = el('label', 'tick')
+    wrap.append(el('span', '', 'DEV MODE'), input)
     return wrap
   }
 
-  function numberField(name, label, value, min, max) {
+  function sliderField(name, value) {
+    const spec = seasonSlider(name)
+    const current = whole(String(value), spec.min, spec.max) ?? spec.min
+    const wrap = el('div', 'slider')
+    const title = el('label', 'slider-name', spec.label)
+    title.htmlFor = `season-${name}`
+    const shown = el('span', 'slider-value', String(current))
+    shown.setAttribute('aria-hidden', 'true')
     const input = document.createElement('input')
-    input.className = 'num'
+    input.type = 'range'
+    input.className = 'slider-range'
+    input.id = `season-${name}`
     input.name = name
-    input.type = 'number'
-    input.inputMode = 'numeric'
-    input.required = true
-    input.min = String(min)
-    input.max = String(max)
-    input.value = value
-    const wrap = el('label')
-    wrap.append(el('span', '', label), input)
+    input.min = String(spec.min)
+    input.max = String(spec.max)
+    input.step = '1'
+    input.value = String(current)
+    input.addEventListener('input', () => {
+      shown.textContent = input.value
+    })
+    const scale = el('div', 'slider-scale')
+    scale.setAttribute('aria-hidden', 'true')
+    scale.append(el('span', '', String(spec.min)), el('span', '', String(spec.max)))
+    wrap.append(title, shown, input, scale)
     return wrap
   }
 
@@ -217,12 +230,16 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
     const data = new FormData(event.currentTarget)
     const seasonName = cleanClubName(String(data.get('season-name') || ''))
     const officialWeekdays = data.getAll('day').map(Number)
-    const practice = whole(String(data.get('practice') || ''), 1, 14)
-    const weeks = whole(String(data.get('weeks') || ''), 1, 20)
-    const rounds = whole(String(data.get('rounds') || ''), 9, 15)
+    const practiceSpec = seasonSlider('practice')
+    const weeksSpec = seasonSlider('weeks')
+    const roundsSpec = seasonSlider('rounds')
+    const turnSpec = seasonSlider('turn-hours')
+    const practice = whole(String(data.get('practice') || ''), practiceSpec.min, practiceSpec.max)
+    const weeks = whole(String(data.get('weeks') || ''), weeksSpec.min, weeksSpec.max)
+    const rounds = whole(String(data.get('rounds') || ''), roundsSpec.min, roundsSpec.max)
     const devMode = data.get('dev-mode') === 'on'
     const anyTime = data.get('any-time') === 'on'
-    const turnHours = whole(String(data.get('turn-hours') || ''), 1, 24)
+    const turnHours = whole(String(data.get('turn-hours') || ''), turnSpec.min, turnSpec.max)
     const startMinute = clockToMinute(data.get('start-hour'), data.get('start-minute'), data.get('start-suffix'))
     const endMinute = clockToMinute(data.get('end-hour'), data.get('end-minute'), data.get('end-suffix'))
     state.name = seasonName
