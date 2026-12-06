@@ -151,7 +151,7 @@ function packedLead(team, items) {
   return `${team} PACKED ${joinBits(items.map((item) => item.shown))}.`
 }
 
-function advantageLine(result, used, perkIds) {
+function advantageParts(result, used, perkIds) {
   const homeName = clean(result?.home?.name) || 'THE HOME CLUB'
   const homeId = result?.home?.team_id || ''
   const perks = []
@@ -161,23 +161,23 @@ function advantageLine(result, used, perkIds) {
   }
   const groups = usedGroups(used, result)
   const homeItems = packedItems(groups.find((group) => group.id === homeId))
-  const bits = []
-  if (perks.length === 1) bits.push(`THE HOME ADVANTAGE FOR ${homeName} IS ${clean(perks[0].label)}.`)
-  else if (perks.length) bits.push(`THE HOME ADVANTAGES FOR ${homeName} ARE ${joinBits(perks.map((perk) => clean(perk.label)))}.`)
+  const parts = []
   for (const perk of perks) {
     const note = spoken(perk.blurb)
-    if (note) bits.push(note)
+    if (note) parts.push(note)
   }
-  if (homeItems.length) bits.push(perks.length ? `THEY PACKED ${joinBits(homeItems.map((item) => item.shown))}.` : packedLead(homeName, homeItems))
-  for (const item of homeItems) if (item.blurb) bits.push(item.blurb)
+  const packed = []
+  if (homeItems.length) packed.push(perks.length ? `THEY PACKED ${joinBits(homeItems.map((item) => item.shown))}.` : packedLead(homeName, homeItems))
+  for (const item of homeItems) if (item.blurb) packed.push(item.blurb)
   for (const group of groups) {
     if (group.id === homeId) continue
     const items = packedItems(group)
     if (!items.length) continue
-    bits.push(packedLead(clean(group.name) || 'A CLUB', items))
-    for (const item of items) if (item.blurb) bits.push(item.blurb)
+    packed.push(packedLead(clean(group.name) || 'A CLUB', items))
+    for (const item of items) if (item.blurb) packed.push(item.blurb)
   }
-  return bits.join(' ')
+  if (packed.length) parts.push(packed.join(' '))
+  return parts
 }
 
 function pickLine(lines, key) {
@@ -614,8 +614,7 @@ export function recapParts(game, extras = {}) {
     const park = parkLine(weather)
     if (park) parts.push(park)
   }
-  const advantages = advantageLine(result, extras.used, extras.perkIds)
-  if (advantages) parts.push(advantages)
+  parts.push(...advantageParts(result, extras.used, extras.perkIds))
   parts.push(...rundown(result, shift))
   parts.push(...highlightLines(result))
   const close = callLine(result)
@@ -677,8 +676,8 @@ function sideMarks(result, teamId, tone) {
 export function recapMarks(game, myTeamId) {
   const result = game?.result
   if (!result || !myTeamId) return []
-  const awayId = result.away?.team_id
-  const homeId = result.home?.team_id
+  const awayId = result.away?.team_id || game?.away_team_id
+  const homeId = result.home?.team_id || game?.home_team_id
   const mineId = myTeamId === awayId || myTeamId === homeId ? myTeamId : ''
   if (!mineId) return []
   const foeId = mineId === awayId ? homeId : awayId

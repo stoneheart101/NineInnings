@@ -63,7 +63,7 @@ export function listedKid({ kids, cards, id, name }) {
   }
 }
 
-export function openListedKid({ kids, cards, games, gamesFailed, id, name, onClose, owned, onPick, onRefresh }) {
+export function openListedKid({ kids, cards, games, gamesFailed, id, name, onClose, owned, onPick, onRefresh, loadUsed }) {
   const kid = listedKid({ kids, cards, id, name })
   const help = perkLine(kid.perk)
   showKidPopup({
@@ -84,5 +84,6 @@ export function openListedKid({ kids, cards, games, gamesFailed, id, name, onClo
     onPick,
     onRefresh,
     onClose,
+    loadUsed,
   })
 }

@@ -54,7 +54,7 @@ test('the coach menu lists a season, and leaves the status off when it is active
       { id: 'other', name: 'FALL', status: 'FORMING' },
     ],
   })
-  assert.deepEqual(blocks.map((block) => block.kind), ['seasons', 'open', 'messages', 'sign-out'])
+  assert.deepEqual(blocks.map((block) => block.kind), ['seasons', 'open', 'sign-out'])
   assert.equal(blocks[0].seasons[0].open, true)
   assert.equal(blocks[0].seasons[1].open, false)
   assert.equal(blocks[0].seasons[0].label, 'SUMMER')
@@ -78,7 +78,7 @@ test('join a season keeps the open list, including a single season', () => {
     seasonId: 'mine',
     joins: [{ id: 'fall', name: 'FALL', status: 'forming' }],
   })
-  assert.deepEqual(blocks.map((block) => block.kind), ['seasons', 'open', 'join', 'messages', 'sign-out'])
+  assert.deepEqual(blocks.map((block) => block.kind), ['seasons', 'open', 'join', 'sign-out'])
   assert.deepEqual(blocks[2].seasons.map((season) => season.id), ['fall'])
 })
 
@@ -100,5 +100,5 @@ test('a coach who is already in every forming season does not see join', () => {
     seasonId: 'fall',
     joins: [],
   })
-  assert.deepEqual(blocks.map((block) => block.kind), ['seasons', 'open', 'messages', 'sign-out'])
+  assert.deepEqual(blocks.map((block) => block.kind), ['seasons', 'open', 'sign-out'])
 })

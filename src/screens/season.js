@@ -9,6 +9,7 @@ import { forfeitCall } from '../forfeit.js'
 import { gameKind, historyPage, playedGames, playedScore, vsSides } from '../played.js'
 import { practiceStanding, rankStandings } from '../standings.js'
 import { closeDraft, renderDraft } from './draft.js'
+import { closeMessages, renderMessages } from './messages.js'
 import { barActions, closePopup, mountPopup, popupKind } from '../popup.js'
 import { sameSeasonName } from '../season-name.js'
 import { lockStatus, nextOfficial } from '../next-game.js'
@@ -27,7 +28,8 @@ import { placeLine, rewardLine, rewardVersions, rewardsReady, scheduleWinLines, 
 import { nameClass, perkHelp, perkLine, withHomeStar } from '../home-perk.js'
 import { CLUB_NAME_ERROR, CLUB_NAME_LIMIT, cleanClubName, clubNameOk } from '../club-name.js'
 import { kidNameButton, markSeenCard, showKidPopup } from '../kid-details.js'
-import { kidBlurb, saveKidPortrait } from '../kid-face.js'
+import { kidBlurb, saveKidPortrait, seasonPortraits } from '../kid-face.js'
+import { gameMarks } from '../team-mark.js'
 import { teamBoards } from '../teams-board.js'
 import { filterBar, sortedByStat, statSortRow } from '../stat-sort.js'
 import { contentSkeleton } from '../skeleton.js'
@@ -100,8 +102,8 @@ function roundsValue(rounds) {
 }
 
 function chosenSection(section) {
-  if (section === 'dashboard' || section === 'schedule' || section === 'pool' || section === 'draft' || section === 'recruiting' || section === 'teams') return section
-  if (section === 'details' || section === 'season') return 'details'
+  if (section === 'dashboard' || section === 'schedule' || section === 'pool' || section === 'draft' || section === 'recruiting' || section === 'teams' || section === 'messages') return section
+  if (section === 'details' || section === 'season') return 'teams'
   return ''
 }
 
@@ -111,7 +113,7 @@ function shownSection(section, draftingNow) {
   return section || 'dashboard'
 }
 
-export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame, onOpenReport, onOpenTeam, onLeave, setTeam, onDesk }) {
+export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame, onOpenReport, onOpenTeam, onLeave, setTeam, onDesk, onSection, onMail }) {
   closeSeason()
   const token = String(Math.random())
   host.dataset.paint = token
@@ -191,14 +193,18 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     if (host.dataset.paint !== token || !host.isConnected) return
     const keptDraft = host.querySelector('.draft-host')
     if (keptDraft) keptDraft.remove()
+    const keptMessages = host.querySelector('.messages-host')
+    if (keptMessages) keptMessages.remove()
     host.replaceChildren()
     if (!state.loaded) {
       if (keptDraft) closeDraft()
+      if (keptMessages) closeMessages()
       host.append(contentSkeleton())
       return
     }
     if (state.missing) {
       if (keptDraft) closeDraft()
+      if (keptMessages) closeMessages()
       leaveSeason()
       return
     }
@@ -239,6 +245,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     })
     if (!state.season) {
       if (keptDraft) closeDraft()
+      if (keptMessages) closeMessages()
       const box = el('div', 'choices')
       if (state.error) box.append(el('p', 'alert', state.error))
       host.append(box)
@@ -250,6 +257,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const box = el('div', visible === 'dashboard' ? 'choices dashboard' : 'choices')
     if (visible === 'dashboard') {
       closeDraft()
+      closeMessages()
       const shown = dashboardShows({ status: season.status, hasTeam: Boolean(myTeam), commissioner })
       if (shown.setup) {
         const setup = setupBlock()
@@ -277,13 +285,14 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     } else {
       const frame = el('div', 'section-frame')
       frame.append(subtabs(visible, draftingNow))
-      if (visible === 'details') frame.append(detailsBlock())
-      else if (visible === 'teams') frame.append(teamsBlock())
+      if (visible === 'teams') frame.append(teamsBlock(), detailsBlock())
       else if (visible === 'pool') frame.append(poolBlock())
       else if (visible === 'draft') frame.append(keptDraft || draftBlock())
       else if (visible === 'recruiting') frame.append(recruitingBlock())
+      else if (visible === 'messages') frame.append(keptMessages || messagesBlock())
       else frame.append(scheduleBlock())
       if (visible !== 'draft') closeDraft()
+      if (visible !== 'messages') closeMessages()
       box.append(frame)
     }
 
@@ -571,6 +580,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       portrait: () => kid.portrait,
       owned: Boolean(myTeam() && kid.team_id === myTeam().id),
       onPick: myTeam() && kid.team_id === myTeam().id ? (picture) => saveFace(kid, picture) : null,
+      loadUsed: () => seasonPortraits(supabase, seasonId),
       onRefresh() { paint() },
       onClose() { state.detailId = '' },
     })
@@ -857,7 +867,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const head = el('div', 'card-head')
     const foe = game.opponent || 'TEAM'
     head.append(el('span', 'card-title', `NEXT GAME VS ${foe}`), cardAction('OPEN', open))
-    card.append(head, el('p', 'game-date', clockLabel(when)))
+    card.append(head, gameMarkRow(game), el('p', 'game-date', clockLabel(when)))
     card.append(...stakeNodes(game))
     const words = deskForecast(game)
     if (words) card.append(el('p', 'game-forecast', words))
@@ -1031,7 +1041,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const bits = [playedScore(game, myTeam()?.id || ''), gameKind(game)]
     if (!Number.isNaN(when.getTime())) bits.push(clockLabel12(when))
     const detail = bits.filter(Boolean).join(' · ')
-    card.append(head, el('p', '', detail))
+    card.append(head, gameMarkRow(game), el('p', '', detail))
     return card
   }
 
@@ -1099,9 +1109,9 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
 
   function keptSection(section, draftingNow) {
     const forming = state.season?.status === 'forming'
-    const idle = forming ? 'details' : draftingNow ? 'draft' : 'schedule'
+    const idle = forming ? 'teams' : draftingNow ? 'draft' : 'schedule'
     let next = shownSection(section, draftingNow)
-    if (forming && (next === 'schedule' || next === 'draft')) next = 'details'
+    if (forming && (next === 'schedule' || next === 'draft')) next = 'teams'
     if (next === 'pool' && (draftingNow || !poolShown())) next = idle
     if (next === 'recruiting' && !recruitShown()) next = idle
     return next
@@ -1133,6 +1143,10 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       button.setAttribute('aria-pressed', visible === id ? 'true' : 'false')
       button.addEventListener('click', () => {
         if (state.section === id) return
+        if ((id === 'messages' || state.section === 'messages') && onSection) {
+          onSection(id)
+          return
+        }
         state.section = id
         paint()
         if (id === 'recruiting') maybeOpenBoard()
@@ -1140,6 +1154,24 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       row.append(button)
     }
     return row
+  }
+
+  function messagesBlock() {
+    const node = el('div', 'messages-host')
+    renderMessages(node, {
+      seasonId,
+      embedded: true,
+      onMail,
+    })
+    return node
+  }
+
+  function gameMarkRow(game) {
+    return gameMarks(game, {
+      teams: state.teams,
+      mineId: myTeam()?.id || '',
+      base: import.meta.env.BASE_URL,
+    })
   }
 
   function draftBlock() {
@@ -1258,7 +1290,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         const card = linkCard('game-box', open)
         const head = el('div', 'card-head')
         head.append(matchTitle(game), cardAction(gameOpens(game, mineId) ? 'OPEN' : 'VIEW', open))
-        card.append(head)
+        card.append(head, gameMarkRow(game))
         const when = new Date(game.starts_at)
         if (!Number.isNaN(when.getTime())) card.append(el('p', 'game-date', clockLabel(when)))
         const forfeited = forfeitCall(game.result)
@@ -1922,7 +1954,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       seasonRow(),
       supabase
         .from('teams')
-        .select('id, name, coach_id, bottlecaps, reputation')
+        .select('id, name, coach_id, bottlecaps, reputation, icon')
         .eq('season_id', seasonId)
         .order('created_at', { ascending: true }),
       supabase

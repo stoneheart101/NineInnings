@@ -70,9 +70,9 @@ test('TEAM opens the roster, and the clubhouse is a subtab', () => {
   assert.equal(field[1].path, `/teams/${TEAM}`)
 })
 
-test('a forming season opens DETAILS from the SEASON tab', () => {
+test('a forming season opens TEAMS from the SEASON tab', () => {
   const menu = deskMenu({ openSeasonId: SEASON, place: 'seasons', section: 'details', forming: true })
-  assert.equal(tab(menu, 'seasons').section, 'details')
+  assert.equal(tab(menu, 'seasons').section, 'teams')
   assert.equal(tab(menu, 'seasons').on, true)
   assert.equal(menu[0].on, false)
   assert.equal(tab(menu, 'team'), undefined)
@@ -113,9 +113,10 @@ test('the recruiting route keeps the season tab on and names that season', () =>
   assert.equal(tab(unnamed, 'seasons').shrink, false)
 })
 
-test('messages leave the desk tabs off', () => {
+test('messages keeps the season tab on', () => {
   const menu = deskMenu({ openSeasonId: SEASON, teamId: TEAM, place: 'messages', seasonName: 'FALL', teamName: 'WEST' })
-  assert.deepEqual(menu.map((item) => item.on), [false, false, false])
+  assert.deepEqual(menu.map((item) => item.on), [false, false, true])
+  assert.equal(tab(menu, 'seasons').section, 'recruiting')
 })
 
 test('a game leaves the three tabs up and DASH returns to that season', () => {

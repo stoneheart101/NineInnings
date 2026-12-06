@@ -73,9 +73,10 @@ test('the recap starts with the forecast and says the break once', () => {
   assert.match(heard, /A WET HOP GETS PAST THE GLOVE\./)
   assert.match(heard, /FOR GOONIES, PAT SMITH FINISHES WITH 3 HITS, 2 DRIVEN IN, AND 1 RUN\./)
   assert.match(heard, /FOR RIVER RATS, SAM LEE FINISHES WITH 2 HITS, 1 DRIVEN IN, AND 2 RUNS\./)
-  assert.match(heard, /THE HOME ADVANTAGE FOR RIVER RATS IS SHORT FENCE\. THE PARK PLAYS SMALL\./)
-  assert.match(heard, /THEY PACKED ICE POPS\. THE KIDS HOLD THEIR STAMINA THROUGH THE HEAT\./)
-  assert.equal((heard.match(/THE HOME ADVANTAGE FOR/g) || []).length, 1)
+  assert.equal(parts[1], 'THE PARK PLAYS SMALL. HOME HITTERS GAIN A LITTLE POWER.')
+  assert.equal(parts[2], 'THEY PACKED ICE POPS. THE KIDS HOLD THEIR STAMINA THROUGH THE HEAT.')
+  assert.equal(heard.includes('SHORT FENCE'), false)
+  assert.equal((heard.match(/THE HOME ADVANTAGE/g) || []).length, 0)
   assert.equal((heard.match(/PACKED/g) || []).length, 1)
   assert.match(heard, /THE TOP OF THE FIRST\. GOONIES SCORES 2 RUNS\. PAT SMITH PUTS ONE UP AND THE WIND TAKES IT OUT\./)
   assert.equal(heard.includes('THE TOP OF THE SECOND'), false)
@@ -95,18 +96,18 @@ test('several home advantages and packed items are each named once', () => {
     ],
     perkIds: ['short_fence', 'moms_muffins'],
   })
-  const heard = parts[1]
+  assert.equal(parts[1], 'THE PARK PLAYS SMALL. HOME HITTERS GAIN A LITTLE POWER.')
+  assert.equal(parts[2], 'MOM BAKES FOR THE GAME. THE CLUB HOLDS UP A LITTLE LONGER.')
+  const heard = parts[3]
   assert.equal(heard, [
-    'THE HOME ADVANTAGES FOR RIVER RATS ARE SHORT FENCE AND MOM\'S MUFFINS.',
-    'THE PARK PLAYS SMALL. HOME HITTERS GAIN A LITTLE POWER.',
-    'MOM BAKES FOR THE GAME. THE CLUB HOLDS UP A LITTLE LONGER.',
     'THEY PACKED ICE POPS AND EXTRA BASEBALLS.',
     'THE KIDS HOLD THEIR STAMINA THROUGH THE HEAT.',
     'A SPARE BALL CUTS DOWN ON FIELDING ERRORS.',
     'GOONIES PACKED BORROWED GLOVES.',
     'THE FIELDERS GET A SURE HAND ON THE BALL.',
   ].join(' '))
-  assert.equal((heard.match(/THE HOME ADVANTAGE/g) || []).length, 1)
+  assert.equal(parts.slice(1, 4).join(' ').includes('SHORT FENCE'), false)
+  assert.equal((parts.slice(1, 4).join(' ').match(/THE HOME ADVANTAGE/g) || []).length, 0)
   assert.equal((heard.match(/PACKED/g) || []).length, 2)
 })
 
@@ -209,7 +210,9 @@ test('the first recap line that names a club sets the team order', () => {
   })
   assert.equal(parts[0].includes('RIVER RATS'), false)
   assert.equal(parts[0].includes('GOONIES'), false)
-  assert.deepEqual(narrativeTeamOrder(parts, called.result.away, called.result.home), [home, away])
+  assert.equal(parts[1].includes('RIVER RATS'), false)
+  assert.equal(parts[1].includes('GOONIES'), false)
+  assert.deepEqual(narrativeTeamOrder(parts, called.result.away, called.result.home), [away, home])
 
   const quiet = {
     result: {
@@ -237,7 +240,8 @@ test('a packed bat names the kid and keeps the blurb', () => {
     used: [{ team_id: home, name: 'Metal Bat', kid: 'Omar Mendez' }],
     perkIds: ['short_fence'],
   })
-  const heard = parts[1]
+  const heard = parts.find((part) => part.includes('PACKED'))
+  assert.equal(parts[1], 'THE PARK PLAYS SMALL. HOME HITTERS GAIN A LITTLE POWER.')
   assert.match(heard, /THEY PACKED METAL BAT FOR OMAR MENDEZ\./)
   assert.match(heard, /ONE KID GETS A LITTLE MORE POP\./)
   assert.equal((heard.match(/PACKED/g) || []).length, 1)

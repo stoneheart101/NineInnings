@@ -73,6 +73,7 @@ export function drawField(root, { onSignOut } = {}) {
       tabs.append(button)
       if (item.disabled && item.reason) tabs.append(el('p', 'why', item.reason))
     }
+    placeBell()
   }
 
   function setTeam(info) {
@@ -158,10 +159,16 @@ export function drawField(root, { onSignOut } = {}) {
     return button
   }
 
+  function placeBell() {
+    tabs.querySelector('.mail-bell')?.remove()
+    if (tabs.hidden) return
+    tabs.append(bellButton())
+  }
+
   function setMail(waiting, onOpen) {
     mailOn = Boolean(waiting)
     if (onOpen) openMail = onOpen
-    const bell = userMenu.querySelector('.mail-bell')
+    const bell = tabs.querySelector('.mail-bell')
     if (!bell) return
     bell.hidden = !mailOn
   }
@@ -211,15 +218,6 @@ export function drawField(root, { onSignOut } = {}) {
           details.onJoin?.({ seasons: block.seasons, reopen })
         })
         body.append(joinSeason)
-      }
-      if (block.kind === 'messages') {
-        const messages = el('button', '', 'MESSAGES')
-        messages.type = 'button'
-        messages.addEventListener('click', () => {
-          closeCoachMenu()
-          details.onMessages?.()
-        })
-        body.append(messages)
       }
       if (block.kind === 'sign-out') {
         const signOut = el('button', 'coach-sign-out', 'SIGN OUT')
@@ -273,7 +271,7 @@ export function drawField(root, { onSignOut } = {}) {
       else openCoachMenu()
     })
     const row = el('div', 'user-row')
-    row.append(bellButton(), toggle)
+    row.append(toggle)
     userMenu.append(row)
   }
 

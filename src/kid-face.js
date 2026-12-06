@@ -37,6 +37,30 @@ export function portraitGroups(sex, portraits = PORTRAITS) {
   return [['GIRLS', girls], ['BOYS', boys]]
 }
 
+// Used ids are other kids in this season. This kid's own picture stays available.
+// A duplicate stays hidden while any picture is still free. An exhausted library shows every picture.
+export function visiblePortraits(used, current, portraits = PORTRAITS) {
+  const taken = new Map()
+  for (const id of used || []) {
+    if (typeof id !== 'string' || !id) continue
+    taken.set(id, (taken.get(id) || 0) + 1)
+  }
+  if (typeof current === 'string' && current && taken.has(current)) {
+    const left = taken.get(current) - 1
+    if (left > 0) taken.set(current, left)
+    else taken.delete(current)
+  }
+  const open = portraits.filter((row) => !taken.has(row.id))
+  return open.length ? open : portraits.slice()
+}
+
+export async function seasonPortraits(client, seasonId) {
+  if (!client || !seasonId) return []
+  const { data, error } = await client.from('players').select('portrait').eq('season_id', seasonId).not('portrait', 'is', null)
+  if (error || !Array.isArray(data)) return []
+  return data.map((row) => row.portrait).filter((id) => typeof id === 'string' && id)
+}
+
 function faceImage(id) {
   const img = document.createElement('img')
   img.src = portraitUrl(id)
@@ -82,7 +106,7 @@ export function kidBlurb(kid, options) {
   return row
 }
 
-export function openPortraitLibrary({ sex, current, onChoose, onClose }) {
+export function openPortraitLibrary({ sex, current, used, onChoose, onClose }) {
   const content = document.createElement('div')
   content.className = 'face-library'
   const error = document.createElement('p')
@@ -90,7 +114,9 @@ export function openPortraitLibrary({ sex, current, onChoose, onClose }) {
   error.hidden = true
   content.append(error)
   let busy = false
-  for (const [label, rows] of portraitGroups(sex)) {
+  const visible = visiblePortraits(used, current)
+  for (const [label, rows] of portraitGroups(sex, visible)) {
+    if (!rows.length) continue
     const heading = document.createElement('p')
     heading.className = 'section'
     heading.textContent = label

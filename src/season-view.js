@@ -38,6 +38,6 @@ export function seasonSubtabs({ forming = false, drafting = false, pool = false,
   if (recruiting) tabs.push(['recruiting', 'RECRUITING'])
   if (!forming) tabs.push(drafting ? ['draft', 'DRAFT'] : ['schedule', 'SCHEDULE'])
   tabs.push(['teams', 'TEAMS'])
-  tabs.push(['details', 'DETAILS'])
+  tabs.push(['messages', 'MESSAGES'])
   return tabs
 }

@@ -110,15 +110,21 @@ function lineGrid(box, myTeamId, awayId, homeId) {
   return reviewPair(wide, narrow)
 }
 
-function statName(row, myTeamId, awayId, homeId, onKid) {
+function opensKid(onKid, playerId, canOpen) {
+  if (!onKid || !playerId) return false
+  if (typeof canOpen === 'function' && !canOpen(playerId)) return false
+  return true
+}
+
+function statName(row, myTeamId, awayId, homeId, onKid, canOpen) {
   const tone = scoreTone(row.team_id, myTeamId, awayId, homeId)
   const name = el('span', nameClass(row.team_id, myTeamId, awayId, homeId))
-  if (onKid && row.player_id) name.append(kidNameButton(row.name, tone, () => onKid(row.player_id, row.name)))
+  if (opensKid(onKid, row.player_id, canOpen)) name.append(kidNameButton(row.name, tone, () => onKid(row.player_id, row.name)))
   else name.textContent = row.name
   return name
 }
 
-function statGrid(rows, columns, myTeamId, awayId, homeId, onKid) {
+function statGrid(rows, columns, myTeamId, awayId, homeId, onKid, canOpen) {
   const headers = columns.map(([, label]) => label)
   const wide = el('div', 'stat-grid')
   wide.style.setProperty('--stat-cols', String(columns.length))
@@ -127,10 +133,10 @@ function statGrid(rows, columns, myTeamId, awayId, homeId, onKid) {
   const narrow = el('div', 'review-narrow')
   for (const row of rows) {
     const values = columns.map(([key]) => shown(row[key]))
-    wide.append(statName(row, myTeamId, awayId, homeId, onKid))
+    wide.append(statName(row, myTeamId, awayId, homeId, onKid, canOpen))
     for (const value of values) wide.append(cell(scoreNumberClass(value), value))
     const block = el('div', 'review-block')
-    block.append(statName(row, myTeamId, awayId, homeId, onKid))
+    block.append(statName(row, myTeamId, awayId, homeId, onKid, canOpen))
     block.append(numberGrid('stat-grid', '--stat-cols', headers, values))
     narrow.append(block)
   }
@@ -168,14 +174,14 @@ function dayCopy(text) {
   return block
 }
 
-function painted(text, marks, onKid) {
+function painted(text, marks, onKid, canOpen) {
   const node = el('p', '')
   for (const piece of recapPieces(text, marks)) {
-    if (piece.kind === 'kid' && onKid) {
-      const tone = piece.tone === 'mine' ? 'recap-mine' : piece.tone === 'foe' ? 'recap-foe' : ''
+    const tone = piece.tone === 'mine' ? 'recap-mine' : piece.tone === 'foe' ? 'recap-foe' : ''
+    if (piece.kind === 'kid' && opensKid(onKid, piece.playerId, canOpen)) {
       node.append(kidNameButton(piece.text, tone, () => onKid(piece.playerId, piece.text)))
     } else if (!piece.tone) node.append(document.createTextNode(piece.text))
-    else node.append(el('span', piece.tone === 'mine' ? 'recap-mine' : 'recap-foe', piece.text))
+    else node.append(el('span', tone, piece.text))
   }
   return node
 }
@@ -196,7 +202,7 @@ export function reviewNotes(game, extras) {
   if (parts.length) {
     const marks = recapMarks(game, extras?.myTeamId)
     const block = el('div', 'day-copy')
-    for (const part of parts) block.append(painted(part, marks, extras?.onKid))
+    for (const part of parts) block.append(painted(part, marks, extras?.onKid, extras?.canOpen))
     return [block]
   }
   const day = dayCopy(game?.narrative)
@@ -214,9 +220,9 @@ function kidNameButton(name, className, onOpen) {
   return button
 }
 
-function orderNode(row, tone, onKid) {
+function orderNode(row, tone, onKid, canOpen) {
   const node = el('p', tone ? `card-line ${tone}` : 'card-line')
-  if (!row?.playerId || !onKid) {
+  if (!opensKid(onKid, row?.playerId, canOpen)) {
     node.textContent = row?.line || ''
     return node
   }
@@ -227,7 +233,7 @@ function orderNode(row, tone, onKid) {
   return node
 }
 
-export function lineupNodes(blocks, myTeamId, awayId, homeId, onKid) {
+export function lineupNodes(blocks, myTeamId, awayId, homeId, onKid, canOpen) {
   const nodes = []
   for (const block of blocks || []) {
     const tone = scoreTone(block.teamId, myTeamId, awayId, homeId)
@@ -238,7 +244,7 @@ export function lineupNodes(blocks, myTeamId, awayId, homeId, onKid) {
     }
     if (block.order.length) {
       nodes.push(el('p', 'section', LINEUP_HEAD))
-      for (const row of block.order) nodes.push(orderNode(row, tone, onKid))
+      for (const row of block.order) nodes.push(orderNode(row, tone, onKid, canOpen))
     }
   }
   return nodes
@@ -253,7 +259,7 @@ function leadSort(rows, leadIds, idOf) {
   return rows.slice().sort((left, right) => rank(left) - rank(right))
 }
 
-export function scoreNodes(result, myTeamId = '', onKid, leadIds) {
+export function scoreNodes(result, myTeamId = '', onKid, leadIds, canOpen) {
   const box = boxScore(result)
   if (!box) return [el('p', 'alert', 'THE LINE DID NOT LOAD')]
   const awayId = result?.away?.team_id || ''
@@ -266,10 +272,10 @@ export function scoreNodes(result, myTeamId = '', onKid, leadIds) {
     nodes.push(el('p', head, group.name))
     nodes.push(el('p', 'section', 'BATTING'))
     const battingRows = group.battingTotal ? [...group.batting, group.battingTotal] : group.batting
-    nodes.push(statGrid(battingRows, BATTING, myTeamId, awayId, homeId, onKid))
+    nodes.push(statGrid(battingRows, BATTING, myTeamId, awayId, homeId, onKid, canOpen))
     if (group.pitching.length) {
       nodes.push(el('p', 'section', 'PITCHING'))
-      nodes.push(statGrid(group.pitching, PITCHING, myTeamId, awayId, homeId, onKid))
+      nodes.push(statGrid(group.pitching, PITCHING, myTeamId, awayId, homeId, onKid, canOpen))
     }
     if (group.defense) {
       nodes.push(el('p', 'section', 'DEFENSE'))
@@ -279,7 +285,7 @@ export function scoreNodes(result, myTeamId = '', onKid, leadIds) {
         name: 'TOTAL',
         ...group.defenseTotal,
       }
-      nodes.push(statGrid([...group.defense, total], DEFENSE, myTeamId, awayId, homeId, onKid))
+      nodes.push(statGrid([...group.defense, total], DEFENSE, myTeamId, awayId, homeId, onKid, canOpen))
     }
   }
   nodes.push(exportRow(result))

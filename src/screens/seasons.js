@@ -54,7 +54,7 @@ function openOnKey(event, onOpen) {
   onOpen()
 }
 
-export function renderSeasons(prompt, { seasonId, section, onOpen, onOpenSeason, onOpenDraft, onOpenGame, onOpenReport, onOpenTeam, onLeave, setTeam, onDesk, onDrafting }) {
+export function renderSeasons(prompt, { seasonId, section, onOpen, onOpenSeason, onOpenDraft, onOpenGame, onOpenReport, onOpenTeam, onLeave, setTeam, onDesk, onDrafting, onSection, onMail }) {
   closeSeasonList()
   const token = String(Math.random())
   prompt.dataset.paint = token
@@ -109,6 +109,8 @@ export function renderSeasons(prompt, { seasonId, section, onOpen, onOpenSeason,
       onLeave,
       setTeam,
       onDesk,
+      onSection,
+      onMail,
     })
   }
 

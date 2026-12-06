@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { PORTRAITS } from './portraits.js'
-import { portraitGroups, portraitId, portraitMix, portraitUrl } from './kid-face.js'
+import { portraitGroups, portraitId, portraitMix, portraitUrl, visiblePortraits } from './kid-face.js'
 
 const SAMPLE = [
   { id: 'girl-1', sex: 'F' },
@@ -10,16 +10,20 @@ const SAMPLE = [
   { id: 'boy-1', sex: 'M' },
 ]
 
-test('the library is 200 pictures, half girls and half boys', () => {
-  assert.equal(PORTRAITS.length, 200)
-  assert.equal(new Set(PORTRAITS.map((row) => row.id)).size, 200)
-  assert.equal(PORTRAITS.filter((row) => row.sex === 'F').length, 100)
-  assert.equal(PORTRAITS.filter((row) => row.sex === 'M').length, 100)
+test('the library is 400 pictures, half girls and half boys', () => {
+  assert.equal(PORTRAITS.length, 400)
+  assert.equal(new Set(PORTRAITS.map((row) => row.id)).size, 400)
+  assert.equal(PORTRAITS.filter((row) => row.sex === 'F').length, 200)
+  assert.equal(PORTRAITS.filter((row) => row.sex === 'M').length, 200)
   assert.equal(PORTRAITS[0].id, 'a001')
   assert.equal(PORTRAITS[0].sex, 'F')
   assert.equal(PORTRAITS[1].sex, 'M')
   assert.equal(PORTRAITS[199].id, 'b100')
   assert.equal(PORTRAITS[199].sex, 'M')
+  assert.equal(PORTRAITS[200].id, 'c001')
+  assert.equal(PORTRAITS[200].sex, 'F')
+  assert.equal(PORTRAITS[399].id, 'c200')
+  assert.equal(PORTRAITS[399].sex, 'M')
 })
 
 test('each picture file is a 64 by 64 png', () => {
@@ -31,7 +35,21 @@ test('each picture file is a 64 by 64 png', () => {
     assert.equal(file.readUInt32BE(20), 64)
     bytes += file.length
   }
-  assert.equal(bytes, 487199)
+  assert.equal(bytes, 993720)
+})
+
+test('a picture already on a kid in this season stays hidden until the library is used up', () => {
+  const library = [
+    { id: 'a001', sex: 'F' },
+    { id: 'a002', sex: 'M' },
+    { id: 'a003', sex: 'F' },
+  ]
+  const open = visiblePortraits(['a002', 'a003'], 'a001', library).map((row) => row.id)
+  assert.deepEqual(open, ['a001'])
+  const shared = visiblePortraits(['a001', 'a001'], 'a001', library).map((row) => row.id)
+  assert.deepEqual(shared, ['a002', 'a003'])
+  const full = visiblePortraits(['a001', 'a001', 'a002', 'a003'], 'a001', library).map((row) => row.id)
+  assert.deepEqual(full, ['a001', 'a002', 'a003'])
 })
 
 test('a stored picture wins, and a missing one follows the sex', () => {

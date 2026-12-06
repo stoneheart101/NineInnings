@@ -5,6 +5,7 @@ import { WHY } from '../why.js'
 import { HOME_PERKS, KID_FIELD_HEAD, fieldIntro, kidFieldNote, perkById, perkChoices, perkHelp, perkLine } from '../home-perk.js'
 import { teamTabRow } from '../team-tabs.js'
 import { showKidPopup } from '../kid-details.js'
+import { seasonPortraits } from '../kid-face.js'
 import { saveKidPortrait } from '../kid-face.js'
 import { contentSkeleton } from '../skeleton.js'
 
@@ -108,6 +109,7 @@ export function renderHomeField(prompt, { teamId, setTeam, onDesk, onLeave, onOp
       portrait: () => kid.portrait,
       owned: state.mine,
       onPick: state.mine ? (picture) => saveFace(kid, picture) : null,
+      loadUsed: () => seasonPortraits(supabase, state.team?.season_id),
       onRefresh() { paint() },
       onClose() { state.detailKid = null },
     })

@@ -22,11 +22,11 @@ export function draftIsActive(season, draft) {
 
 export function deskMenu({ openSeasonId = '', teamId = '', place = 'list', drafting = false, forming = false, section = '', seasonName = '', teamName = '', showSeason } = {}) {
   const seasonPath = openSeasonId ? `/seasons/${openSeasonId}` : '/seasons'
-  const inSeason = place === 'seasons' || place === 'draft' || place === 'recruiting'
-  const shown = place === 'draft' ? 'draft' : place === 'recruiting' ? 'recruiting' : section
+  const inSeason = place === 'seasons' || place === 'draft' || place === 'recruiting' || place === 'messages'
+  const shown = place === 'draft' ? 'draft' : place === 'recruiting' ? 'recruiting' : place === 'messages' ? 'messages' : section
   const onDashboard = place === 'list' || (place === 'seasons' && (shown === 'dashboard' || shown === ''))
-  const onSeason = !onDashboard && (place === 'draft' || place === 'recruiting' || (inSeason && shown !== ''))
-  const seasonSection = forming ? 'details' : drafting ? 'draft' : 'recruiting'
+  const onSeason = !onDashboard && (place === 'draft' || place === 'recruiting' || place === 'messages' || (inSeason && shown !== ''))
+  const seasonSection = forming ? 'teams' : drafting ? 'draft' : 'recruiting'
   const named = String(seasonName || '').trim()
   const club = String(teamName || '').trim()
   const seasonVisible = showSeason == null ? Boolean(openSeasonId) : Boolean(showSeason)

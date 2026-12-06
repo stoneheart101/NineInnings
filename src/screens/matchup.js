@@ -12,7 +12,8 @@ import { homePerkForGame, homePerkIdsForGame } from '../home-perk.js'
 import { forfeitCall } from '../forfeit.js'
 import { vsSides } from '../played.js'
 import { openListedKid } from '../kid-open.js'
-import { saveKidPortrait } from '../kid-face.js'
+import { saveKidPortrait, seasonPortraits } from '../kid-face.js'
+import { gameMarks } from '../team-mark.js'
 import { cardCopy, historyBlocks, LINEUP_HEAD, withLiveOrder } from '../lineup-card.js'
 
 function el(tag, className, text) {
@@ -173,7 +174,12 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
 
     const when = new Date(game.starts_at)
     const summary = game.status === 'final' || Boolean(game.result)
-    const matchNodes = []
+    const canOpen = (playerId) => state.kidsFailed || state.kids.some((row) => row.id === playerId)
+    const matchNodes = [gameMarks(game, {
+      teams: state.teams,
+      mineId: state.myTeam?.id || '',
+      base: import.meta.env.BASE_URL,
+    })]
     if (!Number.isNaN(when.getTime())) matchNodes.push(el('p', 'game-date', clockLabel(when)))
     const homeLock = state.locks.find((row) => row.team_id === game.home_team_id)
     const perkArgs = {
@@ -191,6 +197,7 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
         perkIds: homePerkIdsForGame(perkArgs),
         myTeamId: state.myTeam?.id || '',
         onKid,
+        canOpen,
       }))
     } else {
       const words = deskForecast(game)
@@ -214,7 +221,7 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
     }
     const lead = summary ? narrativeTeamOrder(recapParts(game, recapExtras), game.result?.away, game.result?.home) : null
     if (summary && !forfeitCall(game.result)) {
-      box.append(headed('box-score', '', scoreNodes(game.result, state.myTeam?.id || '', onKid, lead)))
+      box.append(headed('box-score', '', scoreNodes(game.result, state.myTeam?.id || '', onKid, lead, canOpen)))
       if (state.usedFailed) box.append(el('p', 'alert', 'THE ITEMS DID NOT LOAD'))
       else {
         const used = usedNodes(state.used, game.result, lead)
@@ -275,7 +282,7 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
     if (state.error) box.append(el('p', 'alert', state.error))
     if (summary) {
       const blocks = historyBlocks(state.lineupsFailed ? null : state.lineups, game.result, state.myTeam?.id || '', lead)
-      const played = lineupNodes(blocks, state.myTeam?.id || '', game.away_team_id, game.home_team_id, onKid)
+      const played = lineupNodes(blocks, state.myTeam?.id || '', game.away_team_id, game.home_team_id, onKid, canOpen)
       const hasKids = Array.isArray(game.result?.lines) && game.result.lines.some((row) => row?.name)
       if (state.lineupsFailed && hasKids && !played.length) box.append(el('p', 'alert', 'THE LINEUPS DID NOT LOAD'))
       if (played.length) box.append(headed('played-lineups', '', played))
@@ -334,6 +341,7 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
         await saveKidPortrait(supabase, playerId, picture)
         player.portrait = picture
       } : null,
+      loadUsed: () => seasonPortraits(supabase, state.game?.season_id),
     })
   }
 
@@ -494,13 +502,14 @@ export function renderMatchup(prompt, { gameId, setTeam, onDesk }) {
     state.missing = false
     const [seasonRes, teamsRes, perkRes, kidRes, gamesRes] = await Promise.all([
       supabase.from('seasons').select('id, name, commissioner_id').eq('id', state.game.season_id).maybeSingle(),
-      supabase.from('teams').select('id, name, coach_id, bottlecaps, reputation, home_perk, season_id').eq('season_id', state.game.season_id).order('created_at', { ascending: true }),
+      supabase.from('teams').select('id, name, coach_id, bottlecaps, reputation, home_perk, season_id, icon').eq('season_id', state.game.season_id).order('created_at', { ascending: true }),
       supabase.from('players').select('home_perk').eq('team_id', state.game.home_team_id).not('home_perk', 'is', null),
       supabase.from('players').select('id, given_name, family_name, nickname, sex, base_stats, home_perk, team_id, portrait').eq('season_id', state.game.season_id),
       supabase.from('games').select('id, result').eq('season_id', state.game.season_id),
     ])
     if (prompt.dataset.paint !== token) return
     state.liveKidPerks = perkRes.error ? [] : (perkRes.data || []).map((row) => row.home_perk).filter(Boolean)
+    state.kidsFailed = Boolean(kidRes.error)
     state.kids = kidRes.error ? [] : (kidRes.data || [])
     state.gamesFailed = Boolean(gamesRes.error)
     state.games = gamesRes.error ? [] : (gamesRes.data || [])

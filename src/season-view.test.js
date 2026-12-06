@@ -26,20 +26,20 @@ test('a joined active season shows games and the board', () => {
   assert.equal(showRecruitingTab({ hasTeam: true, hasRecruits: false }), false)
 })
 
-test('schedule sits to the left of details', () => {
+test('schedule sits to the left of teams, and messages follows', () => {
   assert.deepEqual(
     seasonSubtabs({ pool: true, recruiting: true }).map((tab) => tab[0]),
-    ['pool', 'recruiting', 'schedule', 'teams', 'details'],
+    ['pool', 'recruiting', 'schedule', 'teams', 'messages'],
   )
   assert.deepEqual(
     seasonSubtabs({ drafting: true, pool: true, recruiting: true }).map((tab) => tab[0]),
-    ['recruiting', 'draft', 'teams', 'details'],
+    ['recruiting', 'draft', 'teams', 'messages'],
   )
   assert.deepEqual(
     seasonSubtabs({ forming: true, pool: true, recruiting: true }).map((tab) => tab[0]),
-    ['pool', 'recruiting', 'teams', 'details'],
+    ['pool', 'recruiting', 'teams', 'messages'],
   )
-  assert.deepEqual(seasonSubtabs({}).map((tab) => tab[1]), ['SCHEDULE', 'TEAMS', 'DETAILS'])
+  assert.deepEqual(seasonSubtabs({}).map((tab) => tab[1]), ['SCHEDULE', 'TEAMS', 'MESSAGES'])
 })
 
 test('a season you have not joined stays closed', () => {

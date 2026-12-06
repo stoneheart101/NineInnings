@@ -20,7 +20,7 @@ export function closeMessages() {
   tick = null
 }
 
-export function renderMessages(prompt, { seasonId, setTeam, onDesk, onBack, onMail }) {
+export function renderMessages(prompt, { seasonId, setTeam, onDesk, onBack, onMail, embedded } = {}) {
   closeMessages()
   const token = String(Math.random())
   prompt.dataset.paint = token
@@ -55,20 +55,22 @@ export function renderMessages(prompt, { seasonId, setTeam, onDesk, onBack, onMa
       prompt.append(contentSkeleton())
       return
     }
-    if (state.team) {
-      setTeam?.({
-        name: state.team.name,
-        season: state.season?.name || 'SEASON',
-        bottlecaps: state.team.bottlecaps,
-        reputation: state.team.reputation,
-        heldBottlecaps: state.held?.bottlecaps || 0,
-        heldReputation: state.held?.reputation || 0,
-        heldTrades: state.held?.trades || 0,
-      })
-    } else {
-      setTeam?.(null)
+    if (!embedded) {
+      if (state.team) {
+        setTeam?.({
+          name: state.team.name,
+          season: state.season?.name || 'SEASON',
+          bottlecaps: state.team.bottlecaps,
+          reputation: state.team.reputation,
+          heldBottlecaps: state.held?.bottlecaps || 0,
+          heldReputation: state.held?.reputation || 0,
+          heldTrades: state.held?.trades || 0,
+        })
+      } else {
+        setTeam?.(null)
+      }
+      onDesk?.({ seasonId: state.season?.id || seasonId || '', teamId: state.team?.id || '' })
     }
-    onDesk?.({ seasonId: state.season?.id || seasonId || '', teamId: state.team?.id || '' })
     const box = el('div', 'choices')
     if (state.missing) {
       box.append(el('p', '', 'YOU NEED A TEAM IN THIS SEASON'))
@@ -89,12 +91,14 @@ export function renderMessages(prompt, { seasonId, setTeam, onDesk, onBack, onMa
     const card = el('div', 'card')
     const head = el('div', 'card-head')
     head.append(el('span', 'card-title', 'THE MACHINE'))
-    const back = el('button', '', 'BACK')
-    back.type = 'button'
-    back.addEventListener('click', () => onBack?.())
-    const actions = el('div', 'card-actions')
-    actions.append(back)
-    head.append(actions)
+    if (onBack) {
+      const back = el('button', '', 'BACK')
+      back.type = 'button'
+      back.addEventListener('click', () => onBack())
+      const actions = el('div', 'card-actions')
+      actions.append(back)
+      head.append(actions)
+    }
     card.append(head)
     card.append(el('p', '', 'LEAVE A MESSAGE AFTER THE TONE.'))
     if (!state.coaches.length) {

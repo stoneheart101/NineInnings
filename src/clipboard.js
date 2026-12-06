@@ -69,27 +69,45 @@ function line(text, className) {
   return node
 }
 
+export function clipboardSections(rows, failed = false) {
+  if (failed) return { show: true, failed: true, discovered: [], scouted: [] }
+  const groups = clipboardGroups(rows)
+  const discovered = groups.discovered
+  const scouted = groups.scouted
+  return {
+    show: discovered.length > 0 || scouted.length > 0,
+    failed: false,
+    discovered,
+    scouted,
+  }
+}
+
 export function clipboardShell() {
   const host = document.createElement('div')
   host.className = 'clipboard'
+  host.hidden = true
   return host
 }
 
 export function paintClipboard(host, { rows = [], failed = false } = {}) {
   if (!host) return
+  const sections = clipboardSections(rows, failed)
   host.replaceChildren()
+  host.hidden = !sections.show
+  if (!sections.show) return
   host.append(line('CLIPBOARD', 'section'))
-  if (failed) {
+  if (sections.failed) {
     host.append(line(CLIPBOARD_FAILED, 'alert'))
     return
   }
-  const groups = clipboardGroups(rows)
-  host.append(line('DISCOVERED', 'clipboard-label'))
-  if (!groups.discovered.length) host.append(line(CLIPBOARD_EMPTY))
-  else for (const row of groups.discovered) host.append(line(clipboardLine(row)))
-  host.append(line('SCOUTED', 'clipboard-label'))
-  if (!groups.scouted.length) host.append(line(CLIPBOARD_EMPTY))
-  else for (const row of groups.scouted) host.append(line(clipboardLine(row)))
+  if (sections.discovered.length) {
+    host.append(line('DISCOVERED', 'clipboard-label'))
+    for (const row of sections.discovered) host.append(line(clipboardLine(row)))
+  }
+  if (sections.scouted.length) {
+    host.append(line('SCOUTED', 'clipboard-label'))
+    for (const row of sections.scouted) host.append(line(clipboardLine(row)))
+  }
 }
 
 export function paintHiddenDots(root, rows) {

@@ -6,7 +6,7 @@ import { closeSeasonList, renderSeasons } from './screens/seasons.js'
 import { closeDraft } from './screens/draft.js'
 import { closeSeason } from './screens/season.js'
 import { closeTeam, renderTeam } from './screens/team.js'
-import { closeMessages, renderMessages } from './screens/messages.js'
+import { closeMessages } from './screens/messages.js'
 import { mailWaiting } from './voicemail.js'
 import { renderClubhouse } from './screens/clubhouse.js'
 import { renderHomeField } from './screens/home-field.js'
@@ -82,10 +82,6 @@ function coachDetails() {
           reopen?.()
         },
       })
-    },
-    onMessages() {
-      const id = openSeasonIdFor(routeFromHash(window.location.hash))
-      if (id) go(`/seasons/${id}/messages`)
     },
     onJoin({ seasons, reopen }) {
       openJoinPopup({
@@ -347,8 +343,8 @@ function renderDesk() {
   setCoach(coachName, coachDetails())
   applyTabs()
   refreshMail()
-  if (place === 'list' || place === 'seasons' || place === 'draft' || place === 'recruiting') {
-    const section = place === 'draft' ? 'draft' : place === 'recruiting' ? 'recruiting' : nextSection
+  if (place === 'list' || place === 'seasons' || place === 'draft' || place === 'recruiting' || place === 'messages') {
+    const section = place === 'draft' ? 'draft' : place === 'recruiting' ? 'recruiting' : place === 'messages' ? 'messages' : nextSection
     nextSection = ''
     if (section) menuSection = section
     renderSeasons(prompt, {
@@ -373,24 +369,25 @@ function renderDesk() {
       setTeam,
       onDesk,
       onDrafting,
+      onMail: refreshMail,
+      onSection(id) {
+        const current = routeFromHash(window.location.hash)
+        const sid = seasonIdFromRoute(current)
+        if (!sid) return
+        if (id === 'messages') {
+          if (placeFromRoute(current) !== 'messages') go(`/seasons/${sid}/messages`)
+          return
+        }
+        if (placeFromRoute(current) === 'messages') {
+          nextSection = id
+          go(`/seasons/${sid}`)
+        }
+      },
     })
     return
   }
   closeSeason()
   closeSeasonList()
-  if (place === 'messages') {
-    renderMessages(prompt, {
-      seasonId: seasonIdFromRoute(route),
-      setTeam,
-      onDesk,
-      onBack() {
-        const id = seasonIdFromRoute(routeFromHash(window.location.hash))
-        go(id ? `/seasons/${id}` : '/seasons')
-      },
-      onMail: refreshMail,
-    })
-    return
-  }
   if (place === 'report') {
     renderReport(prompt, { gameId: gameIdFromRoute(route), setTeam, onDesk })
     return

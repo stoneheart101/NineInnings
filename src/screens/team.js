@@ -12,7 +12,7 @@ import { hideToast, showToast } from '../toast.js'
 import { teamTabRow } from '../team-tabs.js'
 import { nameClass, perkHelp, perkLine, withHomeStar } from '../home-perk.js'
 import { kidNameButton, markSeenCard, showKidPopup } from '../kid-details.js'
-import { kidBlurb, openPortraitLibrary, portraitId, saveKidPortrait } from '../kid-face.js'
+import { kidBlurb, openPortraitLibrary, portraitId, saveKidPortrait, seasonPortraits } from '../kid-face.js'
 import { sortedByStat, statSortRow } from '../stat-sort.js'
 import { choiceLabel } from '../lineup-pick.js'
 
@@ -228,10 +228,13 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
     kid.portrait = picture
   }
 
-  function changeFace(kid) {
+  async function changeFace(kid) {
+    const used = await seasonPortraits(supabase, state.team?.season_id).catch(() => [])
+    if (prompt.dataset.paint !== token) return
     openPortraitLibrary({
       sex: kid.sex,
       current: portraitId(kid),
+      used,
       onChoose: (picture) => saveFace(kid, picture),
       onClose() { paint() },
     })
@@ -258,6 +261,7 @@ export function renderTeam(prompt, { teamId, setTeam, onDesk, onLeave, onOpen })
       portrait: () => kid.portrait,
       owned: state.mine,
       onPick: state.mine ? (picture) => saveFace(kid, picture) : null,
+      loadUsed: () => seasonPortraits(supabase, state.team?.season_id),
       onRefresh() { paint() },
       onClose() { state.detailId = '' },
     })

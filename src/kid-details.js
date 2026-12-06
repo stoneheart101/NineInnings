@@ -12,13 +12,6 @@ function shownPortrait({ id, sex, portrait }) {
   return portraitId({ id, sex, portrait: stored || '' })
 }
 
-function placeDetailFace(node) {
-  const head = document.querySelector('.popup.card .card-head')
-  if (!head) return
-  head.querySelectorAll('.kid-face').forEach((old) => old.remove())
-  if (node) head.append(node)
-}
-
 function detailFace(args) {
   const picture = shownPortrait(args)
   const kid = { id: args.id, sex: args.sex, portrait: picture }
@@ -26,16 +19,20 @@ function detailFace(args) {
   return kidFace(kid, {
     onPick() {
       holdKid = true
-      openPortraitLibrary({
-        sex: args.sex,
-        current: picture,
-        onChoose: args.onPick,
-        onClose() {
-          holdKid = false
-          if (args.onRefresh) args.onRefresh()
-          else showKidPopup(args)
-        },
-      })
+      const open = (used) => {
+        openPortraitLibrary({
+          sex: args.sex,
+          current: picture,
+          used,
+          onChoose: args.onPick,
+          onClose() {
+            holdKid = false
+            if (args.onRefresh) args.onRefresh()
+            else showKidPopup(args)
+          },
+        })
+      }
+      Promise.resolve(args.loadUsed ? args.loadUsed() : []).then(open).catch(() => open([]))
     },
   })
 }
@@ -205,20 +202,31 @@ export function careerGrid(totals) {
   return node
 }
 
-export function kidDetailBody({ stats, sex, perk, help, position, played, playedFailed }) {
+export function kidDetailBody({ stats, sex, perk, help, position, played, playedFailed, face }) {
   const body = document.createElement('div')
   body.className = 'kid-detail'
   const word = sexWord(sex)
-  if (word) {
-    const line = document.createElement('p')
-    line.textContent = word
-    body.append(line)
-  }
   const brought = perkDetail(perk, help)
-  if (brought) {
-    const line = document.createElement('p')
-    line.textContent = brought
-    body.append(line)
+  if (face || word || brought) {
+    const intro = document.createElement('div')
+    intro.className = 'kid-intro'
+    if (face) intro.append(face)
+    if (word || brought) {
+      const copy = document.createElement('div')
+      copy.className = 'kid-intro-copy'
+      if (word) {
+        const line = document.createElement('p')
+        line.textContent = word
+        copy.append(line)
+      }
+      if (brought) {
+        const line = document.createElement('p')
+        line.textContent = brought
+        copy.append(line)
+      }
+      intro.append(copy)
+    }
+    body.append(intro)
   }
   if (playedFailed) {
     const line = document.createElement('p')
@@ -297,13 +305,13 @@ function markKidTitle(homeHelp) {
   if (homeHelp) heading.append(homeStar())
 }
 
-export function showKidPopup({ id, name, stats, sex, perk, help, homeHelp, position, games, gamesFailed, onClose, portrait, owned, onPick, onRefresh }) {
-  const args = { id, name, stats, sex, perk, help, homeHelp, position, games, gamesFailed, onClose, portrait, owned, onPick, onRefresh }
+export function showKidPopup({ id, name, stats, sex, perk, help, homeHelp, position, games, gamesFailed, onClose, portrait, owned, onPick, onRefresh, loadUsed }) {
+  const args = { id, name, stats, sex, perk, help, homeHelp, position, games, gamesFailed, onClose, portrait, owned, onPick, onRefresh, loadUsed }
   const title = name || 'KID'
   const helped = Boolean(homeHelp)
   const playedFailed = Boolean(gamesFailed)
   const played = playedFailed ? null : careerFromGames(games, id)
-  const body = () => kidDetailBody({ stats, sex, perk, help, position, played, playedFailed })
+  const body = () => kidDetailBody({ stats, sex, perk, help, position, played, playedFailed, face: detailFace(args) })
   const open = document.querySelector('.popup')
   if (popupKind() === 'kid' && open?.dataset.kidId === id) {
     const heading = open.querySelector('.card-title')
@@ -311,7 +319,6 @@ export function showKidPopup({ id, name, stats, sex, perk, help, homeHelp, posit
     open.setAttribute('aria-label', title)
     markKidTitle(helped)
     replacePopupBody(body())
-    placeDetailFace(detailFace(args))
     requestClipboard(id)
     requestTrade(id)
     requestBat(id)
@@ -332,7 +339,6 @@ export function showKidPopup({ id, name, stats, sex, perk, help, homeHelp, posit
     const opened = document.querySelector('.popup')
     if (opened && id) opened.dataset.kidId = id
     markKidTitle(helped)
-    placeDetailFace(detailFace(args))
     requestClipboard(id)
     requestTrade(id)
     requestBat(id)

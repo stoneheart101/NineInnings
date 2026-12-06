@@ -267,6 +267,20 @@ body {
   text-overflow: ellipsis;
 }
 
+.tabs button.mail-bell {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 0 0.4em;
+  background: none;
+  color: #ffe14a;
+}
+
+.tabs button.mail-bell:hover,
+.tabs button.mail-bell:focus-visible {
+  background: none;
+  color: #ffe14a;
+}
+
 .tabs button.on:not(:disabled),
 .subtabs button.on,
 .sort-row button.on,
@@ -721,11 +735,17 @@ input.num {
   background: #000;
 }
 
-.recap-mine {
+.recap-mine,
+.card.recap-card .recap-mine,
+.box-score .recap-mine,
+.played-lineups .recap-mine {
   color: #7eb6ff;
 }
 
-.recap-foe {
+.recap-foe,
+.card.recap-card .recap-foe,
+.box-score .recap-foe,
+.played-lineups .recap-foe {
   color: #ffb15a;
 }
 
@@ -1110,12 +1130,24 @@ span.home-star {
   white-space: normal;
 }
 
+.kid-intro,
 .kid-blurb {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   width: 100%;
   min-width: 0;
+}
+
+.kid-intro-copy {
+  display: grid;
+  gap: 0.2em;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.kid-intro-copy p {
+  margin: 0;
 }
 
 .kid-blurb > span {
@@ -1311,6 +1343,16 @@ button.kid-face img,
   width: 100%;
 }
 
+.kid-card .card-pickers {
+  justify-content: center;
+  width: max-content;
+  max-width: 100%;
+  margin: 8px auto 0;
+  padding: 6px 12px;
+  background: #000;
+  border: 2px solid #fff;
+}
+
 .sort-row,
 .filter-row {
   display: flex;
@@ -1496,6 +1538,10 @@ button.kid-name {
   margin: 8px 0 0;
 }
 
+.kid-card .card-pickers .lineup-slot {
+  margin: 0;
+}
+
 .kid-card .lineup-slot select,
 .kid-detail .lineup-slot select {
   width: auto;
@@ -1633,9 +1679,46 @@ button.kid-name {
   }
 }
 
-.draft-host {
+.draft-host,
+.messages-host {
   width: 100%;
   min-width: 0;
+}
+
+.vs-marks {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  margin: 4px 0;
+}
+
+.team-mark {
+  display: inline-flex;
+  box-sizing: content-box;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  background: #000;
+  border: 2px solid #fff;
+}
+
+.team-mark img {
+  width: 64px;
+  height: 64px;
+  display: block;
+  image-rendering: pixelated;
+}
+
+.vs-word {
+  flex: 0 0 auto;
+}
+
+.mark-file {
+  font-size: max(16px, 1em);
+  width: 100%;
+  margin-top: 6px;
 }
 
 .clubhouse {

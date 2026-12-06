@@ -6,6 +6,7 @@ import { packedFor } from '../gear.js'
 import { alreadyPacked, AVAILABLE_NOTE, itemCost, shelfBlurb } from '../shelf.js'
 import { WHY, buyReason } from '../why.js'
 import { teamTabRow } from '../team-tabs.js'
+import { markSrc, pngBase64, pngSize, teamMark } from '../team-mark.js'
 
 const SLOTS = [
   [1, 'MOUND'],
@@ -58,6 +59,8 @@ export function renderClubhouse(prompt, { teamId, setTeam, onDesk, onLeave, onOp
     buyError: '',
     buyItem: '',
     buyBusy: false,
+    markError: '',
+    markBusy: false,
     missing: false,
     mine: false,
     loaded: false,
@@ -127,6 +130,7 @@ export function renderClubhouse(prompt, { teamId, setTeam, onDesk, onLeave, onOp
 
   function shelfBlock() {
     const block = el('div', 'clubhouse')
+    block.append(markCard())
     if (state.packed.length) {
       block.append(el('p', 'section', 'PACKED FOR NEXT GAME'))
       const packed = el('div', 'packed-list')
@@ -144,6 +148,61 @@ export function renderClubhouse(prompt, { teamId, setTeam, onDesk, onLeave, onOp
       block.append(shelf)
     }
     return block
+  }
+
+  function markCard() {
+    const card = el('div', 'card')
+    const head = el('div', 'card-head')
+    head.append(el('span', 'card-title', 'TEAM MARK'))
+    card.append(head)
+    const row = el('div', 'vs-marks')
+    row.append(teamMark(markSrc(state.team?.icon)))
+    card.append(row)
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = 'image/png'
+    input.className = 'mark-file'
+    input.disabled = state.markBusy
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0]
+      input.value = ''
+      if (file) onMark(file)
+    })
+    card.append(input)
+    if (state.markBusy) card.append(el('p', 'why', 'SAVING'))
+    if (state.markError) card.append(el('p', 'alert', state.markError))
+    return card
+  }
+
+  async function onMark(file) {
+    if (state.markBusy || !state.team) return
+    state.markBusy = true
+    state.markError = ''
+    paint()
+    let picture = ''
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      const size = pngSize(bytes)
+      if (!size || size.width !== 64 || size.height !== 64) throw new Error('USE A 64 BY 64 PNG')
+      picture = pngBase64(bytes)
+    } catch (err) {
+      if (prompt.dataset.paint !== token) return
+      state.markBusy = false
+      state.markError = String(err?.message || 'USE A 64 BY 64 PNG').toUpperCase()
+      paint()
+      return
+    }
+    const { error } = await supabase.rpc('set_team_icon', { team_id: state.team.id, icon: picture })
+    if (prompt.dataset.paint !== token) return
+    state.markBusy = false
+    if (error) {
+      state.markError = String(error.message || 'THAT MARK DID NOT SAVE').toUpperCase()
+      paint()
+      return
+    }
+    state.team.icon = picture
+    state.markError = ''
+    paint()
   }
 
   function packedLine(row) {
@@ -288,7 +347,7 @@ export function renderClubhouse(prompt, { teamId, setTeam, onDesk, onLeave, onOp
       supabase.auth.getSession(),
       supabase
         .from('teams')
-        .select('id, name, coach_id, bottlecaps, reputation, season_id, seasons!teams_season_id_fkey(name, roster_cap, status)')
+        .select('id, name, coach_id, bottlecaps, reputation, season_id, icon, seasons!teams_season_id_fkey(name, roster_cap, status)')
         .eq('id', teamId)
         .maybeSingle(),
     ])
