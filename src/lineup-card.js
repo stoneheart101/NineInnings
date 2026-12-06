@@ -1,6 +1,8 @@
-// The lock card names the nine in batting order. Packed items stay off that card.
+// The lock card names the nine in batting order, then the packed items.
+// A bat assigned to a slot names that kid.
 // A saved card from before the batting order has no spots, so it reads in slot order.
 
+import { packedFor } from './gear.js'
 import { vsSides } from './played.js'
 
 const LABELS = [null, 'MOUND', 'CATCHER', 'FIRST', 'SECOND', 'THIRD', 'SHORT', 'LEFT', 'CENTER', 'RIGHT']
@@ -68,10 +70,7 @@ export function cardCopy(card) {
   const rows = []
   for (let spot = 1; spot <= 9; spot += 1) rows.push(orderRow(spot, batting.get(spot)))
   const order = rows.map((row) => row.line)
-  const items = (Array.isArray(card?.items) ? card.items : []).map((item) => {
-    const name = typeof item?.name === 'string' ? item.name.trim() : ''
-    return name || 'ITEM'
-  })
+  const items = (Array.isArray(card?.items) ? card.items : []).map((item) => packedFor(item, slots))
   return { positions, order, rows, items }
 }
 

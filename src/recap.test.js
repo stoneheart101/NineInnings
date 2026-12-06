@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { narrativeTeamOrder, recapClose, recapMarks, recapParts, recapPieces } from './recap.js'
+import { HIDDEN_PARENTS } from './hidden-stats.js'
+import { narrativeTeamOrder, recapClose, recapMarks, recapParts, recapPieces, statSpeech } from './recap.js'
 
 const away = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 const home = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
@@ -229,6 +230,53 @@ test('the first recap line that names a club sets the team order', () => {
 test('a game with no line has no recap', () => {
   assert.deepEqual(recapParts({ narrative: 'THE BOOTH CALLS THE DAY CLEAR.' }), [])
   assert.equal(recapClose({}), '')
+})
+
+test('a packed bat names the kid and keeps the blurb', () => {
+  const parts = recapParts(called, {
+    used: [{ team_id: home, name: 'Metal Bat', kid: 'Omar Mendez' }],
+    perkIds: ['short_fence'],
+  })
+  const heard = parts[1]
+  assert.match(heard, /THEY PACKED METAL BAT FOR OMAR MENDEZ\./)
+  assert.match(heard, /ONE KID GETS A LITTLE MORE POP\./)
+  assert.equal((heard.match(/PACKED/g) || []).length, 1)
+})
+
+test('a hidden-stat note is called even when the half does not score', () => {
+  const game = {
+    result: {
+      ...called.result,
+      events: [{ inning: 2, half: 'top', tag: 'stat', stat: 'patience', pole: 'pos', name: 'Pat Smith' }],
+    },
+  }
+  const heard = recapParts(game).join(' ')
+  assert.match(heard, /THE TOP OF THE SECOND\./)
+  assert.match(heard, /PAT SMITH WAITS IT OUT AND TAKES THE BASE\.|PAT SMITH SPOILS THE CLOSE ONES AND EARNS THE WALK\./)
+})
+
+test('every hidden stat has two ways to say a good result and a bad one', () => {
+  const keys = Object.keys(HIDDEN_PARENTS)
+  assert.equal(keys.length, 29)
+  for (const stat of keys) {
+    for (const pole of ['pos', 'neg']) {
+      const seen = new Set()
+      for (let inning = 1; inning <= 12; inning += 1) {
+        for (const half of ['top', 'bottom']) {
+          seen.add(statSpeech({ stat, pole, name: 'Omar Mendez', inning, half }))
+        }
+      }
+      assert.equal(seen.size, 2, stat)
+      for (const line of seen) {
+        assert.equal(line.includes('OMAR MENDEZ'), true, line)
+        assert.equal(line.endsWith('.'), true, line)
+      }
+    }
+    const up = statSpeech({ stat, pole: 'pos', name: 'Omar Mendez', inning: 3, half: 'bottom' })
+    const down = statSpeech({ stat, pole: 'neg', name: 'Omar Mendez', inning: 3, half: 'bottom' })
+    assert.notEqual(up, down)
+  }
+  assert.match(statSpeech({ stat: 'patience', pole: 'pos' }), /A KID/)
 })
 
 test('a forfeit replaces the booth call', () => {

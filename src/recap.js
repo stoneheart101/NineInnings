@@ -131,18 +131,24 @@ function spoken(text) {
   return line ? `${line}.` : ''
 }
 
+function packedPiece(item) {
+  if (typeof item === 'string') return { name: clean(item), kid: '' }
+  return { name: clean(item?.name), kid: clean(item?.kid) }
+}
+
 function packedItems(group) {
   const items = []
   for (const item of group?.items || []) {
-    const name = clean(item)
-    if (!name) continue
-    items.push({ name, blurb: spoken(ITEM_BLURB[name]) })
+    const piece = packedPiece(item)
+    if (!piece.name) continue
+    const shown = piece.kid ? `${piece.name} FOR ${piece.kid}` : piece.name
+    items.push({ name: piece.name, shown, blurb: spoken(ITEM_BLURB[piece.name]) })
   }
   return items
 }
 
 function packedLead(team, items) {
-  return `${team} PACKED ${joinBits(items.map((item) => item.name))}.`
+  return `${team} PACKED ${joinBits(items.map((item) => item.shown))}.`
 }
 
 function advantageLine(result, used, perkIds) {
@@ -162,7 +168,7 @@ function advantageLine(result, used, perkIds) {
     const note = spoken(perk.blurb)
     if (note) bits.push(note)
   }
-  if (homeItems.length) bits.push(perks.length ? `THEY PACKED ${joinBits(homeItems.map((item) => item.name))}.` : packedLead(homeName, homeItems))
+  if (homeItems.length) bits.push(perks.length ? `THEY PACKED ${joinBits(homeItems.map((item) => item.shown))}.` : packedLead(homeName, homeItems))
   for (const item of homeItems) if (item.blurb) bits.push(item.blurb)
   for (const group of groups) {
     if (group.id === homeId) continue
@@ -211,9 +217,311 @@ function fadeSpeech(event, heard) {
   ], `again:${name}:${spot}`)
 }
 
+const STAT_LINES = {
+  barrel_accuracy: {
+    pos: [
+      'NAME TURNS ON ONE AND THE BALL JUMPS OFF THE BAT.',
+      'NAME CATCHES THE BALL SQUARE AND IT LEAVES THE BAT HARD.',
+    ],
+    neg: [
+      'NAME GETS UNDER IT AND THE BALL DIES IN A GLOVE.',
+      'NAME MISSES THE SWEET SPOT AND ROLLS ONE OVER.',
+    ],
+  },
+  swing_timing: {
+    pos: [
+      'NAME IS RIGHT ON TIME AND DRIVES IT.',
+      'NAME TIMES IT CLEAN AND THE BAT STAYS THROUGH THE BALL.',
+    ],
+    neg: [
+      'NAME IS OUT IN FRONT AND CHOPS IT.',
+      'NAME IS LATE AND THE BALL BEATS THE BAT.',
+    ],
+  },
+  two_strike_fight: {
+    pos: [
+      'NAME FIGHTS OFF A TOUGH ONE AND STAYS ALIVE.',
+      'NAME SPOILS THE PITCH WITH TWO STRIKES AND WORKS THE AT BAT.',
+    ],
+    neg: [
+      'NAME GOES AROUND WITH TWO STRIKES AND MISSES IT.',
+      'NAME CANNOT HOLD UP WITH TWO STRIKES.',
+    ],
+  },
+  soft_contact: {
+    pos: [
+      'NAME FINDS A SOFT SPOT AND DROPS ONE IN.',
+      'NAME TAKES A LITTLE OFF AND PUTS IT WHERE THEY ARE NOT.',
+    ],
+    neg: [
+      'NAME TAPS IT AND THE BALL FINDS A GLOVE.',
+      'NAME CANNOT GET ENOUGH ON IT AND IT DIES.',
+    ],
+  },
+  consistency: {
+    pos: [
+      'NAME PUTS ANOTHER GOOD SWING ON IT.',
+      'NAME LOOKS THE SAME SWING AFTER SWING AND THIS ONE CONNECTS.',
+    ],
+    neg: [
+      'NAME HAS A SWING THAT DOES NOT MATCH THE LAST ONE.',
+      'NAME COMES UP EMPTY ON A PITCH THAT SHOULD HAVE BEEN HIT.',
+    ],
+  },
+  raw_strength: {
+    pos: [
+      'NAME MUSCLES ONE AND IT CARRIES.',
+      'NAME GETS ALL OF IT AND THE BALL JUMPS.',
+    ],
+    neg: [
+      'NAME CANNOT DRIVE IT AND THE BALL STAYS IN THE PARK.',
+      'NAME GETS THE BARREL AND STILL CANNOT MUSCLE IT OUT.',
+    ],
+  },
+  launch_tendency: {
+    pos: [
+      'NAME GETS THE BALL UP AND IT KEEPS GOING.',
+      'NAME LIFTS ONE ON A LINE THAT DOES NOT COME DOWN.',
+    ],
+    neg: [
+      'NAME GETS ON TOP AND BEATS IT INTO THE DIRT.',
+      'NAME CANNOT LIFT IT AND THE BALL STAYS ON THE GROUND.',
+    ],
+  },
+  backspin_carry: {
+    pos: [
+      'NAME PUTS BACKSPIN ON IT AND THE BALL CARRIES.',
+      'NAME CATCHES IT CLEAN AND IT RIDES OUT.',
+    ],
+    neg: [
+      'NAME GETS UNDERSPIN AND THE BALL DIES.',
+      'NAME ONE-HOPS THE TRACK AND IT STOPS SHORT.',
+    ],
+  },
+  strike_zone_judgment: {
+    pos: [
+      'NAME LAYS OFF THE ONE OFF THE PLATE AND TAKES THE WALK.',
+      'NAME KNOWS THE EDGES AND WORKS A FREE PASS.',
+    ],
+    neg: [
+      'NAME CHASES ONE OFF THE PLATE AND COMES UP EMPTY.',
+      'NAME OFFERS AT A PITCH THAT WAS NEVER A STRIKE.',
+    ],
+  },
+  pitch_recognition: {
+    pos: [
+      'NAME PICKS UP THE PITCH EARLY AND HANDLES IT.',
+      'NAME READS IT OUT OF THE HAND AND IS READY.',
+    ],
+    neg: [
+      'NAME READS IT WRONG AND THE PITCH BEATS THE SWING.',
+      'NAME DOES NOT PICK IT UP AND THE BAT IS LATE.',
+    ],
+  },
+  patience: {
+    pos: [
+      'NAME WAITS IT OUT AND TAKES THE BASE.',
+      'NAME SPOILS THE CLOSE ONES AND EARNS THE WALK.',
+    ],
+    neg: [
+      'NAME RUNS OUT OF PATIENCE AND OFFERS TOO SOON.',
+      'NAME CANNOT WAIT AND SWINGS THROUGH A PITCH TO TAKE.',
+    ],
+  },
+  chase_discipline: {
+    pos: [
+      'NAME LETS THE CHASE PITCH GO AND STAYS IN THE COUNT.',
+      'NAME KEEPS THE BAT ON THE SHOULDER AND TAKES THE BAIT AWAY.',
+    ],
+    neg: [
+      'NAME BITES ON ONE IN THE DIRT.',
+      'NAME FISHES AND THE EMPTY SWING ENDS IT.',
+    ],
+  },
+  first_step: {
+    pos: [
+      'NAME GETS A JUMP AND BEATS THE PLAY.',
+      'NAME IS GONE ON THE FIRST STEP.',
+    ],
+    neg: [
+      'NAME IS SLOW OFF THE MARK AND THE PLAY BEATS THE RUNNER.',
+      'NAME HESITATES AND THE THROW WINS.',
+    ],
+  },
+  top_speed: {
+    pos: [
+      'NAME TURNS IT ON AND TAKES THE EXTRA BASE.',
+      'NAME IS FULL SPEED AND THE BALL CANNOT CATCH UP.',
+    ],
+    neg: [
+      'NAME CANNOT GET TO TOP SPEED AND HOLDS AT THE BAG.',
+      'NAME RUNS OUT OF SPEED AND THE THROW WINS.',
+    ],
+  },
+  slide_agility: {
+    pos: [
+      'NAME SLIDES IN CLEAN AND BEATS THE TAG.',
+      'NAME GETS DOWN AND THE TAG MISSES.',
+    ],
+    neg: [
+      'NAME SLIDES PAST THE BAG AND THE TAG IS THERE.',
+      'NAME CANNOT GET THE SLIDE DOWN AND IS OUT.',
+    ],
+  },
+  baserunning_reads: {
+    pos: [
+      'NAME READS IT AND TAKES THE BAG.',
+      'NAME KNOWS WHEN TO GO AND THE EXTRA BASE IS THERE.',
+    ],
+    neg: [
+      'NAME READS IT WRONG AND IS OUT AT THE NEXT BAG.',
+      'NAME GOES WHEN THE PLAY SAYS TO HOLD.',
+    ],
+  },
+  hands_softness: {
+    pos: [
+      'NAME GATHERS IT SOFT AND THE PLAY IS MADE.',
+      'NAME LETS THE BALL FIND THE GLOVE.',
+    ],
+    neg: [
+      'NAME STABS AT IT AND THE BALL KICKS AWAY.',
+      'NAME CANNOT SOFTEN THE HOP AND IT GETS THROUGH.',
+    ],
+  },
+  range_first_step: {
+    pos: [
+      'NAME COVERS THE GROUND AND GETS TO THE BALL.',
+      'NAME TAKES A STEP AND THE BALL IS IN THE GLOVE.',
+    ],
+    neg: [
+      'NAME CANNOT GET THERE AND THE BALL FALLS IN.',
+      'NAME IS A STEP SHORT AND IT DROPS.',
+    ],
+  },
+  reaction: {
+    pos: [
+      'NAME REACTS AND THE BALL STICKS.',
+      'NAME IS ON IT THE MOMENT IT COMES OFF THE BAT.',
+    ],
+    neg: [
+      'NAME IS LATE TO REACT AND THE BALL IS BY.',
+      'NAME FREEZES AND THE HOP GETS THROUGH.',
+    ],
+  },
+  reliability: {
+    pos: [
+      'NAME MAKES THE PLAY THAT HAS TO BE MADE.',
+      'NAME IS STEADY AND THE OUT IS THERE.',
+    ],
+    neg: [
+      'NAME LETS A PLAYABLE BALL GET AWAY.',
+      'NAME BOOTS THE ONE THAT SHOULD HAVE BEEN AN OUT.',
+    ],
+  },
+  arm_strength: {
+    pos: [
+      'NAME THROWS IT HARD AND THE RUNNER IS OUT.',
+      'NAME FIRES IT AND THE BALL BEATS THE RUNNER.',
+    ],
+    neg: [
+      'NAME CANNOT GET ENOUGH ON THE THROW AND THE RUNNER IS SAFE.',
+      'NAME LOBS IT AND THE RUNNER TAKES THE BAG.',
+    ],
+  },
+  accuracy: {
+    pos: [
+      'NAME PUTS THE THROW ON THE BAG.',
+      'NAME HITS THE TARGET AND THE TAG IS THERE.',
+    ],
+    neg: [
+      'NAME SAILS THE THROW AND THE RUNNER MOVES UP.',
+      'NAME MISSES THE BAG AND THE PLAY GETS AWAY.',
+    ],
+  },
+  release_quickness: {
+    pos: [
+      'NAME GETS RID OF IT QUICK AND THE RUNNER IS OUT.',
+      'NAME THROWS BEFORE THE RUNNER CAN TAKE THE NEXT STEP.',
+    ],
+    neg: [
+      'NAME HOLDS IT AND THE RUNNER BEATS THE THROW.',
+      'NAME IS SLOW TO LET IT GO AND THE PLAY IS LATE.',
+    ],
+  },
+  carry: {
+    pos: [
+      'NAME THROWS IT ON A LINE AND IT GETS THERE.',
+      'THE THROW FROM NAME HOLDS ITS LINE AND THE RUNNER IS OUT.',
+    ],
+    neg: [
+      'THE THROW FROM NAME DIES AND THE RUNNER IS SAFE.',
+      'NAME LETS THE THROW FALL SHORT OF THE BAG.',
+    ],
+  },
+  fade_resistance: {
+    pos: [
+      'NAME STAYS STRONG LATE AND THE PITCH STILL HAS LIFE.',
+      'NAME DOES NOT FADE AND THE LATE INNING STAYS SHARP.',
+    ],
+    neg: [
+      'NAME FADES AND THE LATE PITCHES LOSE THEIR EDGE.',
+      'NAME RUNS OUT OF ARM AND THE LAST INNINGS SHOW IT.',
+    ],
+  },
+  late_game_energy: {
+    pos: [
+      'NAME STILL HAS SOMETHING LEFT AND WORKS THROUGH THE LINEUP.',
+      'NAME FINISHES THE LATE WORK WITH THE SAME ENERGY.',
+    ],
+    neg: [
+      'NAME LOOKS SPENT AND THE LATE AT BATS COME EASIER.',
+      'NAME HAS NOTHING LEFT AND THE BALL SITS UP.',
+    ],
+  },
+  recovery: {
+    pos: [
+      'NAME BOUNCES BACK AND THE NEXT PITCH IS BETTER.',
+      'NAME SHAKES OFF THE LONG INNING AND COMES BACK SHARP.',
+    ],
+    neg: [
+      'NAME CANNOT RECOVER AND THE NEXT HITTER SEES A SOFTER ONE.',
+      'NAME STAYS DOWN AFTER THE LONG STRETCH.',
+    ],
+  },
+  heat_weather_tolerance: {
+    pos: [
+      'NAME HANDLES THE HEAT AND KEEPS THE SAME STUFF.',
+      'NAME DOES NOT WILT AND THE HOT AIR DOES NOT CHANGE THE PITCH.',
+    ],
+    neg: [
+      'NAME WILTS IN THE HEAT AND THE PITCH LOSES ITS BITE.',
+      'THE HOT DAY SITS ON NAME AND THE STUFF COMES DOWN.',
+    ],
+  },
+  focus_endurance: {
+    pos: [
+      'NAME STAYS LOCKED IN AND MAKES THE PITCH.',
+      'NAME KEEPS THE FOCUS AND THE LATE ONES STILL FIND THE ZONE.',
+    ],
+    neg: [
+      'NAME LOSES THE FOCUS AND A PITCH GETS AWAY.',
+      'NAME DRIFTS AND THE COMMAND GOES WITH IT.',
+    ],
+  },
+}
+
+export function statSpeech(event) {
+  const pole = event?.pole === 'neg' ? 'neg' : 'pos'
+  const bank = STAT_LINES[event?.stat]?.[pole]
+  if (!bank?.length) return ''
+  const name = clean(event?.name) || 'A KID'
+  return pickLine(bank, `${event?.inning}:${event?.half}:${event?.stat}:${pole}`).replaceAll('NAME', name)
+}
+
 function eventLine(event, heard) {
   const name = clean(event?.name)
   const tag = event?.tag
+  if (tag === 'stat') return statSpeech(event)
   if (tag === 'late_fade') return fadeSpeech(event, heard)
   if (tag === 'awkward_slide') return name ? `HERE COMES ${name}, AND THE SLIDE ARRIVES IN A TANGLE.` : 'HERE COMES A SLIDE, AND IT ARRIVES IN A TANGLE.'
   if (tag === 'fog_lost') return 'THE FOG TAKES ONE AWAY.'

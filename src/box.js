@@ -264,6 +264,10 @@ function itemName(item) {
   return typeof item?.name === 'string' && item.name.trim() ? item.name.trim() : 'ITEM'
 }
 
+function itemKid(item) {
+  return typeof item?.kid === 'string' ? item.kid.trim() : ''
+}
+
 export function usedGroups(items, result, leadIds) {
   if (!Array.isArray(items) || !items.length) return []
   const buckets = new Map()
@@ -274,7 +278,7 @@ export function usedGroups(items, result, leadIds) {
       buckets.set(id, [])
       order.push(id)
     }
-    buckets.get(id).push(itemName(item))
+    buckets.get(id).push({ name: itemName(item), kid: itemKid(item) })
   }
   const away = result?.away?.team_id
   const home = result?.home?.team_id

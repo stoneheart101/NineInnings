@@ -2,6 +2,7 @@ import { supabase } from '../supabase.js'
 import { contentSkeleton } from '../skeleton.js'
 import { fetchHeld } from '../held-purse.js'
 import { closePopup, mountPopup, popupKind } from '../popup.js'
+import { packedFor } from '../gear.js'
 import { alreadyPacked, AVAILABLE_NOTE, itemCost, shelfBlurb } from '../shelf.js'
 import { WHY, buyReason } from '../why.js'
 import { teamTabRow } from '../team-tabs.js'
@@ -147,8 +148,24 @@ export function renderClubhouse(prompt, { teamId, setTeam, onDesk, onLeave, onOp
 
   function packedLine(row) {
     const item = linkedItem(row) || state.shelf.find((entry) => entry.id === row.item_id)
-    const name = item?.name || 'ITEM'
-    return `${name} - THE NEXT GAME SPENDS IT`
+    const slots = []
+    for (const [slot, id] of Object.entries(state.lineup)) {
+      const kid = state.kids.find((entry) => entry.id === id)
+      if (!kid) continue
+      slots.push({
+        slot: Number(slot),
+        player_id: id,
+        given_name: kid.given_name,
+        family_name: kid.family_name,
+        nickname: kid.nickname,
+      })
+    }
+    const named = {
+      name: item?.name || 'ITEM',
+      item_id: row.item_id,
+      effect: row.effect || item?.effect || null,
+    }
+    return `${packedFor(named, slots)} - THE NEXT GAME SPENDS IT`
   }
 
   function buyLabel(item) {

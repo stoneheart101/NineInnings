@@ -53,6 +53,16 @@ test('the lock card lists the nine, then the batting order, then the pack', () =
   assert.deepEqual(copy.items, ['ICE POPS', 'ITEM', 'ITEM'])
 })
 
+test('a packed bat on the lock card names the kid', () => {
+  const slots = []
+  for (let slot = 1; slot <= 9; slot += 1) slots.push(kid(slot, slot, slot === 7 ? 'BEE TWO' : `KID ${slot}`))
+  const card = {
+    slots,
+    items: [{ name: 'METAL BAT', effect: { kind: 'bat', slot: 7 } }, { name: 'ICE POPS' }],
+  }
+  assert.deepEqual(cardCopy(card).items, ['METAL BAT FOR BEE TWO', 'ICE POPS'])
+})
+
 test('an open order stays open instead of copying the field', () => {
   const slots = []
   for (let slot = 1; slot <= 9; slot += 1) {

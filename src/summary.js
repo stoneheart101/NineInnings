@@ -307,12 +307,19 @@ function exportRow(result) {
   return row
 }
 
+function usedLabel(item) {
+  if (typeof item === 'string') return item
+  const name = typeof item?.name === 'string' && item.name.trim() ? item.name.trim() : 'ITEM'
+  const kid = typeof item?.kid === 'string' ? item.kid.trim() : ''
+  return kid ? `${name} FOR ${kid}` : name
+}
+
 export function usedNodes(items, result, leadIds) {
   const groups = usedGroups(items, result, leadIds)
   const nodes = []
   for (const group of groups) {
     nodes.push(el('p', 'section', group.name))
-    for (const name of group.items) nodes.push(el('p', '', name))
+    for (const item of group.items) nodes.push(el('p', '', usedLabel(item)))
   }
   return nodes
 }

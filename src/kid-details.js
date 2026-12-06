@@ -210,6 +210,13 @@ function requestTrade(id) {
     .catch(() => {})
 }
 
+function requestBat(id) {
+  if (!id) return
+  import('./kid-gear.js')
+    .then((mod) => mod.paintBat(id))
+    .catch(() => {})
+}
+
 function requestClipboard(id) {
   if (!id) {
     const host = document.querySelector('.popup .clipboard')
@@ -270,6 +277,7 @@ export function showKidPopup({ id, name, stats, sex, perk, help, homeHelp, posit
     replacePopupBody(body())
     requestClipboard(id)
     requestTrade(id)
+    requestBat(id)
     return
   }
   quietClose = true
@@ -289,6 +297,7 @@ export function showKidPopup({ id, name, stats, sex, perk, help, homeHelp, posit
     markKidTitle(helped)
     requestClipboard(id)
     requestTrade(id)
+    requestBat(id)
   } finally {
     quietClose = false
   }

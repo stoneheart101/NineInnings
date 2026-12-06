@@ -62,8 +62,8 @@ test('used items stay with the team that packed them', () => {
     { team_id: HOME, name: '' },
   ], result())
   assert.deepEqual(groups, [
-    { id: AWAY, name: 'VISITORS', items: ['TARP AND CHALK'] },
-    { id: HOME, name: 'HOME', items: ['ICE POPS', 'ITEM'] },
+    { id: AWAY, name: 'VISITORS', items: [{ name: 'TARP AND CHALK', kid: '' }] },
+    { id: HOME, name: 'HOME', items: [{ name: 'ICE POPS', kid: '' }, { name: 'ITEM', kid: '' }] },
   ])
 })
 

@@ -58,6 +58,7 @@ function liveCard(lineups, kids, items) {
       item_id: row.item_id,
       name: linkedItem(row)?.name || 'ITEM',
       remaining_games: row.remaining_games,
+      effect: row.effect || null,
     })),
   }
 }
@@ -83,6 +84,7 @@ function cardNodes(card, onKid) {
   if (copy.error) return [el('p', 'alert', copy.error)]
   const nodes = [el('p', 'section', LINEUP_HEAD)]
   for (const row of copy.rows) nodes.push(orderNode(row, onKid))
+  for (const item of copy.items) nodes.push(el('p', 'card-line', item))
   return nodes
 }
 
