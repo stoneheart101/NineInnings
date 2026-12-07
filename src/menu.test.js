@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { deskMenu, draftIsActive, gameIdFromRoute, menuSeasonTab, placeFromRoute, seasonIdFromRoute, teamTabs } from './menu.js'
+import { deskMenu, draftIsActive, gameIdFromRoute, inviteTokenFromRoute, menuSeasonTab, placeFromRoute, seasonIdFromRoute, teamTabs } from './menu.js'
 
 const SEASON = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 const TEAM = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
@@ -147,6 +147,10 @@ test('a deleted season drops its tab, and no open season uses the one still on t
 })
 
 test('routes name the place and the season', () => {
+  const token = 'b'.repeat(64)
+  assert.equal(placeFromRoute(`/invite/${token}`), 'invite')
+  assert.equal(inviteTokenFromRoute(`/invite/${token.toUpperCase()}`), token)
+  assert.equal(inviteTokenFromRoute('/invite/short'), '')
   assert.equal(placeFromRoute('/'), 'list')
   assert.equal(placeFromRoute('/seasons'), 'list')
   assert.equal(placeFromRoute(`/seasons/${SEASON}`), 'seasons')

@@ -26,6 +26,14 @@ test('the recruiting board is a season route', () => {
   assert.equal(routeFromHash(`#/seasons/${SEASON}/messages/extra`), '/')
 })
 
+test('an invite link keeps its token', () => {
+  const token = 'a'.repeat(64)
+  assert.equal(routeFromHash(`#/invite/${token}`), `/invite/${token}`)
+  assert.equal(routeFromHash(`#/invite/${token.toUpperCase()}`), `/invite/${token}`)
+  assert.equal(routeFromHash('#/invite/short'), '/')
+  assert.equal(routeFromHash(`#/invite/${token}/extra`), '/')
+})
+
 test('a finished game keeps a report route beside the matchup', () => {
   assert.equal(routeFromHash(`#/games/${GAME}`), `/games/${GAME}`)
   assert.equal(routeFromHash(`#/games/${GAME}/report`), `/games/${GAME}/report`)

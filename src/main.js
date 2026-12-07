@@ -19,10 +19,12 @@ import { openJoinPopup } from './join-season.js'
 import { routeFromHash } from './router.js'
 import { deskMenu, gameIdFromRoute, menuSeasonTab, placeFromRoute, seasonIdFromRoute } from './menu.js'
 import { joinableSeasons, ownedSeasonId, seasonsForCoach } from './coach-home.js'
+import { inviteTokenFromRoute } from './menu.js'
+import { peekInvite, rememberInvite, takeInvite } from './invite.js'
 import { supabase } from './supabase.js'
 
 const field = document.querySelector('#field')
-const { prompt, setCoach, setTeam: paintTeam, setTabs, setMail } = drawField(field, {
+const { prompt, setCoach, setTeam: paintTeam, setTabs, setMail, setInvite } = drawField(field, {
   onSignOut: async () => {
     const { error } = await supabase.auth.signOut()
     if (!error) return ''
@@ -133,10 +135,43 @@ function setTeam(info) {
 let mailRoom = null
 let mailSeason = ''
 let mailToken = 0
+let inviteRoom = null
+let inviteUser = ''
+let inviteNotice = ''
+let redeeming = ''
 
 function openMessages() {
   const id = openSeasonIdFor(routeFromHash(window.location.hash))
   if (id) go(`/seasons/${id}/messages`)
+}
+
+function openInvites(seasons) {
+  openJoinPopup({
+    seasons,
+    onJoin(season) {
+      nextSection = 'dashboard'
+      go(`/seasons/${season.id}`)
+    },
+  })
+}
+
+function watchInvites(userId) {
+  const next = userId || ''
+  if (next === inviteUser && (next ? inviteRoom : !inviteRoom)) return
+  if (inviteRoom) supabase.removeChannel(inviteRoom)
+  inviteRoom = null
+  inviteUser = next
+  if (!next) return
+  const channel = supabase.channel(`invites:${next}`)
+  channel.on('postgres_changes', {
+    event: '*',
+    schema: 'public',
+    table: 'season_invite_notices',
+    filter: `user_id=eq.${next}`,
+  }, () => {
+    refreshSeasons()
+  })
+  inviteRoom = channel.subscribe()
 }
 
 function watchMail(seasonId) {
@@ -285,36 +320,71 @@ async function refreshSeasons() {
     coachSeasons = []
     coachJoins = []
     coachAdmin = false
-    if (coachName) setCoach(coachName, coachDetails())
+    watchInvites('')
+    if (coachName) {
+      setCoach(coachName, coachDetails())
+      setInvite([])
+    }
     return
   }
-  const [seasons, teams, admin] = await Promise.all([
+  watchInvites(userId)
+  const [seasons, teams, admin, invites] = await Promise.all([
     supabase.from('seasons').select('id, name, status, commissioner_id').order('created_at', { ascending: false }),
     supabase.from('teams').select('season_id').eq('coach_id', userId),
     supabase.rpc('caller_is_admin'),
+    supabase.rpc('my_season_invites'),
   ])
   if (request !== seasonsRequest) return
   coachAdmin = admin.data === true
   if (seasons.error || teams.error) {
-    if (coachName) setCoach(coachName, coachDetails())
+    if (coachName) {
+      setCoach(coachName, coachDetails())
+      setInvite(coachJoins, openInvites)
+    }
     return
   }
   const teamSeasonIds = (teams.data || []).map((row) => row.season_id)
   const listed = seasons.data || []
+  const invitedIds = invites.error ? [] : (invites.data || []).map((row) => row.id)
   coachSeasons = seasonsForCoach(listed, userId, teamSeasonIds).map((row) => ({
     id: row.id,
     name: row.name,
     status: String(row.status || '').toUpperCase(),
   }))
-  coachJoins = joinableSeasons(listed, userId, teamSeasonIds).map((row) => ({
+  coachJoins = joinableSeasons(listed, userId, teamSeasonIds, invitedIds).map((row) => ({
     id: row.id,
     name: row.name,
     status: String(row.status || '').toUpperCase(),
   }))
   if (coachName) {
     setCoach(coachName, coachDetails())
+    setInvite(coachJoins, openInvites)
     applyTabs()
   }
+}
+
+async function redeemInvite(token) {
+  const cleaned = String(token || '').trim().toLowerCase()
+  if (!cleaned || redeeming === cleaned) return
+  redeeming = cleaned
+  prompt.replaceChildren()
+  const note = document.createElement('p')
+  note.textContent = 'OPENING THE INVITE'
+  prompt.append(note)
+  const { data, error } = await supabase.rpc('redeem_season_invite', { token: cleaned })
+  redeeming = ''
+  if (!coachName) return
+  if (error || !data) {
+    inviteNotice = (error?.message || 'THAT INVITE IS NOT HERE').toUpperCase()
+    go('/seasons')
+    refreshSeasons()
+    return
+  }
+  takeInvite(window.sessionStorage)
+  inviteNotice = ''
+  nextSection = 'dashboard'
+  refreshSeasons()
+  go(`/seasons/${data}`)
 }
 
 async function openActiveSeason() {
@@ -343,6 +413,8 @@ function renderDesk() {
   closeMessages()
   closeAdmin()
   if (!coachName) {
+    const pending = inviteTokenFromRoute(routeFromHash(window.location.hash))
+    if (pending) rememberInvite(pending, window.sessionStorage)
     closeSeason()
     closeSeasonList()
     setCoach('')
@@ -351,6 +423,12 @@ function renderDesk() {
   }
   const route = routeFromHash(window.location.hash)
   const place = placeFromRoute(route)
+  if (place === 'invite') {
+    setCoach(coachName, coachDetails())
+    applyTabs()
+    redeemInvite(inviteTokenFromRoute(route))
+    return
+  }
   if (place === 'admin') {
     setCoach(coachName, coachDetails())
     applyTabs()
@@ -375,8 +453,11 @@ function renderDesk() {
     const section = place === 'draft' ? 'draft' : place === 'recruiting' ? 'recruiting' : place === 'messages' ? 'messages' : nextSection
     nextSection = ''
     if (section) menuSection = section
+    const notice = inviteNotice
+    inviteNotice = ''
     renderSeasons(prompt, {
       seasonId: seasonIdFromRoute(route),
+      notice,
       section,
       onOpen: (id) => go(`/seasons/${id}`),
       onOpenSeason() {
@@ -484,6 +565,18 @@ const desk = createDesk(prompt, {
       history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/`)
     }
     const route = routeFromHash(window.location.hash)
+    const pending = inviteTokenFromRoute(route) || peekInvite(window.sessionStorage)
+    if (pending && !inviteTokenFromRoute(route)) {
+      pickActive = true
+      redeemInvite(pending)
+      return
+    }
+    if (inviteTokenFromRoute(route)) {
+      pickActive = true
+      renderDesk()
+      refreshSeasons()
+      return
+    }
     const landing = !pickActive && (route === '/' || route === '/seasons')
     pickActive = true
     if (landing) {
@@ -500,6 +593,8 @@ const desk = createDesk(prompt, {
 })
 
 window.addEventListener('hashchange', () => {
+  const pending = inviteTokenFromRoute(routeFromHash(window.location.hash))
+  if (pending) rememberInvite(pending, window.sessionStorage)
   renderDesk()
 })
 
@@ -539,7 +634,10 @@ supabase.auth.onAuthStateChange((event, session) => {
       coachAdmin = false
       mailToken += 1
       watchMail('')
+      watchInvites('')
       setMail(false)
+      setInvite([])
+      inviteNotice = ''
       setTeam(null)
       setCoach('')
     }
@@ -551,6 +649,8 @@ const { data } = await supabase.auth.getSession()
 {
   const url = new URL(window.location.href)
   const route = routeFromHash(url.hash)
+  const pendingInvite = inviteTokenFromRoute(route)
+  if (pendingInvite) rememberInvite(pendingInvite, window.sessionStorage)
   url.searchParams.delete('error')
   url.searchParams.delete('error_code')
   url.searchParams.delete('error_description')

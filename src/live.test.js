@@ -24,10 +24,12 @@ test('an open season listens for the tables another coach can change', () => {
     'recruit_offers:season_id=eq.season-1',
     'recruit_passes:season_id=eq.season-1',
     'turn_clocks:season_id=eq.season-1',
+    'season_invites:season_id=eq.season-1',
+    'season_invite_emails:season_id=eq.season-1',
   ])
   assert.deepEqual(seasonReadyChanges('season-1').map((row) => row.table), ['players', 'draft_state'])
   const pending = seasonPendingChanges('season-1').map((row) => row.table)
-  assert.deepEqual(pending, ['seasons', 'teams', 'games', 'standings', 'recruit_bids', 'recruit_offers', 'recruit_passes', 'turn_clocks'])
+  assert.deepEqual(pending, ['seasons', 'teams', 'games', 'standings', 'recruit_bids', 'recruit_offers', 'recruit_passes', 'turn_clocks', 'season_invites', 'season_invite_emails'])
   assert.equal(pending.includes('players'), false)
 })
 
@@ -41,7 +43,7 @@ test('a matchup listens for the lock and stops when the game is final', () => {
 })
 
 test('the season list listens for a season appearing or changing', () => {
-  assert.deepEqual(listChanges().map((row) => row.table), ['seasons', 'draft_state'])
+  assert.deepEqual(listChanges().map((row) => row.table), ['seasons', 'draft_state', 'season_invite_notices'])
   assert.deepEqual(listReadyChanges().map((row) => row.table), ['draft_state'])
-  assert.deepEqual(listPendingChanges().map((row) => row.table), ['seasons'])
+  assert.deepEqual(listPendingChanges().map((row) => row.table), ['seasons', 'season_invite_notices'])
 })

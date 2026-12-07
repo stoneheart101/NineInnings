@@ -13,6 +13,8 @@ export function seasonChanges(seasonId) {
     { table: 'recruit_offers', filter: season },
     { table: 'recruit_passes', filter: season },
     { table: 'turn_clocks', filter: season },
+    { table: 'season_invites', filter: season },
+    { table: 'season_invite_emails', filter: season },
   ]
 }
 
@@ -35,6 +37,7 @@ export function listChanges() {
   return [
     { table: 'seasons' },
     { table: 'draft_state' },
+    { table: 'season_invite_notices' },
   ]
 }
 

@@ -46,7 +46,8 @@ test('a season you have not joined stays closed', () => {
   assert.equal(canEnterSeason({ status: 'active', hasTeam: false }), false)
   assert.equal(canEnterSeason({ status: 'drafting', hasTeam: false }), false)
   assert.equal(canEnterSeason({ status: 'completed', hasTeam: false }), false)
-  assert.equal(canEnterSeason({ status: 'forming', hasTeam: false }), true)
+  assert.equal(canEnterSeason({ status: 'forming', hasTeam: false }), false)
+  assert.equal(canEnterSeason({ status: 'forming', invited: true }), true)
   assert.equal(canEnterSeason({ status: 'active', commissioner: true }), true)
   assert.equal(canEnterSeason({ status: 'active', hasTeam: true }), true)
   assert.deepEqual(dashboardShows({ status: 'active', hasTeam: false }), {

@@ -33,6 +33,7 @@ import { gameMarks } from '../team-mark.js'
 import { teamBoards } from '../teams-board.js'
 import { filterBar, sortedByStat, statSortRow } from '../stat-sort.js'
 import { contentSkeleton } from '../skeleton.js'
+import { invitePack, inviteShareText, inviteUrl, renderInviteCard, splitEmails, emailOk } from '../invite.js'
 
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
 
@@ -163,6 +164,15 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     historyOpen: false,
     playError: '',
     playAsked: false,
+    invited: false,
+    inviteToken: '',
+    inviteEmails: [],
+    inviteNames: {},
+    inviteError: '',
+    inviteNotice: '',
+    inviteDraft: '',
+    inviteBusy: false,
+    inviteRevoke: false,
     confirmDelete: false,
     deleteTyped: '',
     deleteError: '',
@@ -211,7 +221,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     const season = state.season
     const myTeam = season ? state.teams.find((team) => team.coach_id === state.userId) : null
     const commissioner = Boolean(season && season.commissioner_id === state.userId)
-    if (season && !canEnterSeason({ status: season.status, hasTeam: Boolean(myTeam), commissioner })) {
+    if (season && !canEnterSeason({ status: season.status, hasTeam: Boolean(myTeam), commissioner, invited: state.invited })) {
       setTeam?.(null)
       leaveSeason()
       return
@@ -703,9 +713,170 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
   function detailsBlock() {
     const wrap = el('div', 'details')
     wrap.append(seasonBlock())
+    const invite = inviteBlock()
+    if (invite) wrap.append(invite)
     const remove = deleteSeasonLink()
     if (remove) wrap.append(remove)
     return wrap
+  }
+
+  function inviteBlock() {
+    const season = state.season
+    if (!season || season.commissioner_id !== state.userId || season.status !== 'forming') return null
+    return renderInviteCard({
+      seasonName: season.name,
+      token: state.inviteToken,
+      emails: state.inviteEmails,
+      names: state.inviteNames,
+      draft: state.inviteDraft,
+      error: state.inviteError,
+      notice: state.inviteNotice,
+      busy: state.inviteBusy,
+      confirming: state.inviteRevoke,
+      canShare: typeof navigator !== 'undefined' && typeof navigator.share === 'function',
+      origin: window.location.origin,
+      base: import.meta.env.BASE_URL,
+      onDraft(value) {
+        state.inviteDraft = value
+      },
+      onAdd: addInvites,
+      onRemove: removeInvite,
+      onCopy: copyInvite,
+      onShare: shareInvite,
+      onAskRevoke() {
+        state.inviteRevoke = true
+        state.inviteNotice = ''
+        paint()
+      },
+      onRevoke: revokeInvite,
+      onCancelRevoke() {
+        state.inviteRevoke = false
+        paint()
+      },
+    })
+  }
+
+  async function reloadInvites(mine) {
+    const [tokenRow, emailRows, opened] = await Promise.all([
+      supabase.from('season_invites').select('token').eq('season_id', seasonId).maybeSingle(),
+      supabase.from('season_invite_emails').select('email').eq('season_id', seasonId).order('created_at', { ascending: true }),
+      supabase.rpc('my_season_invites'),
+    ])
+    if (mine != null && mine !== pull) return
+    const failed = tokenRow.error || emailRows.error
+    let names = []
+    const emails = failed ? [] : (emailRows.data || []).map((row) => row.email)
+    if (!failed && emails.length && state.season?.commissioner_id === state.userId) {
+      const named = await supabase.rpc('coach_names_for_emails', { season_id: seasonId, emails })
+      if (mine != null && mine !== pull) return
+      if (!named.error) names = named.data || []
+    }
+    if (mine != null && mine !== pull) return
+    const pack = invitePack(tokenRow.data, emailRows.data, names, failed ? 'THE INVITES DID NOT LOAD' : '')
+    state.inviteToken = pack.token
+    state.inviteEmails = pack.emails
+    state.inviteNames = pack.names
+    state.inviteError = pack.error
+    state.invited = !opened.error && (opened.data || []).some((row) => row.id === seasonId)
+    state.inviteBusy = false
+  }
+
+  async function addInvites(raw) {
+    if (state.inviteBusy) return
+    const emails = splitEmails(raw).filter((email) => emailOk(email))
+    if (!splitEmails(raw).length || emails.length !== splitEmails(raw).length) {
+      state.inviteError = 'USE A GOOGLE ACCOUNT EMAIL'
+      state.inviteNotice = ''
+      paint()
+      return
+    }
+    state.inviteBusy = true
+    state.inviteError = ''
+    state.inviteNotice = ''
+    paint()
+    const { error } = await supabase.rpc('add_season_invites', { season_id: seasonId, emails })
+    if (host.dataset.paint !== token || !host.isConnected) return
+    if (error) {
+      state.inviteBusy = false
+      state.inviteError = (error.message || 'THE INVITE WAS NOT SAVED').toUpperCase()
+      paint()
+      return
+    }
+    state.inviteDraft = ''
+    await reloadInvites()
+    if (host.dataset.paint !== token || !host.isConnected) return
+    paint()
+  }
+
+  async function removeInvite(email) {
+    if (state.inviteBusy) return
+    state.inviteBusy = true
+    state.inviteError = ''
+    state.inviteNotice = ''
+    paint()
+    const { error } = await supabase.rpc('remove_season_invite', { season_id: seasonId, email })
+    if (host.dataset.paint !== token || !host.isConnected) return
+    if (error) {
+      state.inviteBusy = false
+      state.inviteError = (error.message || 'THAT ACCOUNT STAYS ON THE INVITE').toUpperCase()
+      paint()
+      return
+    }
+    await reloadInvites()
+    if (host.dataset.paint !== token || !host.isConnected) return
+    paint()
+  }
+
+  async function copyInvite() {
+    const season = state.season
+    if (!state.inviteToken || !season) return
+    const text = `${inviteShareText(season.name)} ${inviteUrl(state.inviteToken, window.location.origin, import.meta.env.BASE_URL)}`
+    try {
+      await navigator.clipboard.writeText(text)
+      state.inviteNotice = 'LINK COPIED'
+      state.inviteError = ''
+    } catch {
+      state.inviteNotice = ''
+      state.inviteError = 'THE LINK WAS NOT COPIED'
+    }
+    if (host.dataset.paint !== token || !host.isConnected) return
+    paint()
+  }
+
+  async function shareInvite() {
+    const season = state.season
+    if (!state.inviteToken || !season || !navigator.share) return
+    const url = inviteUrl(state.inviteToken, window.location.origin, import.meta.env.BASE_URL)
+    try {
+      await navigator.share({ title: season.name, text: inviteShareText(season.name), url })
+    } catch (error) {
+      if (error?.name === 'AbortError') return
+      state.inviteError = 'THE LINK WAS NOT SHARED'
+      state.inviteNotice = ''
+      if (host.dataset.paint !== token || !host.isConnected) return
+      paint()
+    }
+  }
+
+  async function revokeInvite() {
+    if (state.inviteBusy) return
+    state.inviteBusy = true
+    state.inviteError = ''
+    state.inviteNotice = ''
+    paint()
+    const { error } = await supabase.rpc('revoke_season_invite', { season_id: seasonId })
+    if (host.dataset.paint !== token || !host.isConnected) return
+    state.inviteRevoke = false
+    if (error) {
+      state.inviteBusy = false
+      state.inviteError = (error.message || 'THE LINK STAYS').toUpperCase()
+      paint()
+      return
+    }
+    await reloadInvites()
+    if (host.dataset.paint !== token || !host.isConnected) return
+    state.inviteNotice = 'THE OLD LINK STOPPED WORKING'
+    paint()
   }
 
   function deleteSeasonLink() {
@@ -2083,6 +2254,8 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
         await loadRewards(state.games, mine)
       }
     }
+    if (mine !== pull || host.dataset.paint !== token || !host.isConnected) return
+    await reloadInvites(mine)
     if (mine !== pull || host.dataset.paint !== token || !host.isConnected) return
     state.loaded = true
     await maybeOpenBoard()

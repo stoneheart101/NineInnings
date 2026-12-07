@@ -2,9 +2,9 @@ export function seasonIsSetup(status) {
   return status === 'forming' || status === 'drafting'
 }
 
-export function canEnterSeason({ status = '', hasTeam = false, commissioner = false } = {}) {
+export function canEnterSeason({ status = '', hasTeam = false, commissioner = false, invited = false } = {}) {
   if (hasTeam || commissioner) return true
-  return status === 'forming'
+  return status === 'forming' && Boolean(invited)
 }
 
 export function dashboardShows({ status = '', hasTeam = false, commissioner = false } = {}) {

@@ -71,7 +71,14 @@ export function teamTabs(teamId = '') {
   ]
 }
 
+export function inviteTokenFromRoute(route) {
+  if (typeof route !== 'string') return ''
+  const match = route.match(/^\/invite\/([0-9a-f]{64})$/i)
+  return match ? match[1].toLowerCase() : ''
+}
+
 export function placeFromRoute(route) {
+  if (inviteTokenFromRoute(route)) return 'invite'
   if (route === '/' || route === '/seasons') return 'list'
   if (route === '/admin') return 'admin'
   if (typeof route !== 'string') return 'list'

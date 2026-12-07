@@ -136,6 +136,29 @@ body {
   height: auto;
 }
 
+.prompt:has(> .choices.home-empty) {
+  display: flex;
+  flex-direction: column;
+}
+
+.choices.home-empty {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  justify-items: center;
+  align-content: stretch;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.choices.home-empty .home-links {
+  justify-self: stretch;
+}
+
+.choices.home-empty .sign-diamond {
+  align-self: center;
+  justify-self: center;
+}
+
 .user-menu {
   position: relative;
   min-width: 0;
@@ -570,6 +593,11 @@ input:focus-visible {
   width: 100%;
 }
 
+.open-season label.tick span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .open-season label.tick input {
   width: 1.15em;
   height: 1.15em;
@@ -977,6 +1005,48 @@ input:focus-visible {
 .home-links button {
   width: 100%;
   text-align: left;
+}
+
+.invite-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  width: 100%;
+}
+
+.invite-add label {
+  flex: 1 1 16em;
+  margin: 0;
+}
+
+.invite-add input {
+  flex: 1 1 12em;
+  width: auto;
+}
+
+.invite-list {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+
+.invite-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  width: 100%;
+}
+
+.invite-email {
+  flex: 1 1 12em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.invite-url {
+  overflow-wrap: anywhere;
 }
 
 .play-link > p {

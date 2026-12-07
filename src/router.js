@@ -19,5 +19,6 @@ export function routeFromHash(hash) {
   if (/^\/seasons\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/(draft|recruiting|messages))?$/i.test(path)) return path
   if (/^\/teams\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/(clubhouse|field))?$/i.test(path)) return path
   if (/^\/games\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/report)?$/i.test(path)) return path
+  if (/^\/invite\/[0-9a-f]{64}$/i.test(path)) return path.toLowerCase()
   return '/'
 }

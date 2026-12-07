@@ -143,6 +143,8 @@ export function drawField(root, { onSignOut } = {}) {
   `
   let mailOn = false
   let openMail = null
+  let inviteSeasons = []
+  let openInvites = null
 
   function bellButton() {
     const button = el('button', 'mail-bell')
@@ -171,6 +173,30 @@ export function drawField(root, { onSignOut } = {}) {
     const bell = tabs.querySelector('.mail-bell')
     if (!bell) return
     bell.hidden = !mailOn
+  }
+
+  function placeInviteBell() {
+    const row = userMenu.querySelector('.user-row')
+    if (!row) return
+    row.querySelector('.invite-bell')?.remove()
+    if (!inviteSeasons.length) return
+    const button = el('button', 'mail-bell invite-bell')
+    button.type = 'button'
+    button.setAttribute('aria-label', 'INVITES')
+    button.innerHTML = BELL
+    button.addEventListener('click', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      closeCoachMenu()
+      openInvites?.(inviteSeasons)
+    })
+    row.insertBefore(button, row.firstChild)
+  }
+
+  function setInvite(seasons, onOpen) {
+    inviteSeasons = (Array.isArray(seasons) ? seasons : []).filter((season) => season?.id)
+    if (onOpen) openInvites = onOpen
+    placeInviteBell()
   }
 
   function menuBody(details) {
@@ -282,7 +308,8 @@ export function drawField(root, { onSignOut } = {}) {
     const row = el('div', 'user-row')
     row.append(toggle)
     userMenu.append(row)
+    placeInviteBell()
   }
 
-  return { prompt, setCoach, setTeam, setTabs, setMail }
+  return { prompt, setCoach, setTeam, setTabs, setMail, setInvite }
 }

@@ -2,7 +2,8 @@ import { supabase } from '../supabase.js'
 import { contentSkeleton } from '../skeleton.js'
 import { closeSeason, renderSeason } from './season.js'
 import { draftIsActive } from '../menu.js'
-import { dashHomeLinks, seasonsForCoach } from '../coach-home.js'
+import { dashHomeLinks, dashIsOpenOnly, seasonsForCoach } from '../coach-home.js'
+import { signDiamond } from '../field.js'
 import { bindChanges, listPendingChanges, listReadyChanges } from '../live.js'
 
 let listRoom = null
@@ -54,7 +55,7 @@ function openOnKey(event, onOpen) {
   onOpen()
 }
 
-export function renderSeasons(prompt, { seasonId, section, onOpen, onOpenSeason, onOpenDraft, onOpenGame, onOpenReport, onOpenTeam, onLeave, setTeam, onDesk, onDrafting, onSection, onMail }) {
+export function renderSeasons(prompt, { seasonId, section, notice = '', onOpen, onOpenSeason, onOpenDraft, onOpenGame, onOpenReport, onOpenTeam, onLeave, setTeam, onDesk, onDrafting, onSection, onMail }) {
   closeSeasonList()
   const token = String(Math.random())
   prompt.dataset.paint = token
@@ -62,10 +63,12 @@ export function renderSeasons(prompt, { seasonId, section, onOpen, onOpenSeason,
     seasons: [],
     userId: '',
     teamSeasonIds: [],
+    invitedIds: [],
     teamsFailed: false,
     error: '',
     loaded: false,
     drafts: {},
+    notice,
   }
 
   function paint() {
@@ -80,9 +83,16 @@ export function renderSeasons(prompt, { seasonId, section, onOpen, onOpenSeason,
 
     const box = el('div', 'choices')
     if (state.loaded && !seasonId) {
-      box.append(homeLinks())
       const mine = seasonsForCoach(state.seasons, state.userId, state.teamsFailed ? [] : state.teamSeasonIds)
+      const links = dashHomeLinks(state.seasons, state.userId, state.teamSeasonIds, {
+        joins: !state.teamsFailed,
+        invitedIds: state.invitedIds,
+      })
+      if (!state.error && !state.notice && dashIsOpenOnly(links, mine)) box.classList.add('home-empty')
+      if (state.notice) box.append(el('p', 'alert', state.notice))
+      box.append(homeLinks(links))
       if (mine.length) box.append(seasonCards(mine))
+      if (box.classList.contains('home-empty')) box.append(signDiamond())
     }
     if (state.error) box.append(el('p', 'alert', state.error))
     if (box.childNodes.length) prompt.append(box)
@@ -114,8 +124,7 @@ export function renderSeasons(prompt, { seasonId, section, onOpen, onOpenSeason,
     })
   }
 
-  function homeLinks() {
-    const links = dashHomeLinks(state.seasons, state.userId, state.teamSeasonIds, { joins: !state.teamsFailed })
+  function homeLinks(links) {
     const wrap = el('div', 'home-links')
     for (const link of links) {
       const button = el('button', '', link.label)
@@ -169,7 +178,7 @@ export function renderSeasons(prompt, { seasonId, section, onOpen, onOpenSeason,
   async function load() {
     const session = await supabase.auth.getSession()
     const userId = session.data.session?.user?.id ?? ''
-    const [seasons, drafts, teams] = await Promise.all([
+    const [seasons, drafts, teams, invites] = await Promise.all([
       supabase
         .from('seasons')
         .select('id, name, commissioner_id, status, official_weekdays, practice_every_days, weeks, draft_rounds')
@@ -180,10 +189,14 @@ export function renderSeasons(prompt, { seasonId, section, onOpen, onOpenSeason,
       userId
         ? supabase.from('teams').select('season_id').eq('coach_id', userId)
         : Promise.resolve({ data: [], error: null }),
+      userId
+        ? supabase.rpc('my_season_invites')
+        : Promise.resolve({ data: [], error: null }),
     ])
     state.userId = userId
     state.teamsFailed = Boolean(teams.error)
     state.teamSeasonIds = teams.error ? [] : (teams.data || []).map((row) => row.season_id)
+    state.invitedIds = invites.error ? [] : (invites.data || []).map((row) => row.id)
     state.drafts = {}
     if (!drafts.error) {
       for (const row of drafts.data || []) state.drafts[row.season_id] = row

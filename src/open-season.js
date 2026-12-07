@@ -3,7 +3,7 @@ import { closePopup, mountPopup } from './popup.js'
 import { WHY } from './why.js'
 import { CLUB_NAME_ERROR, CLUB_NAME_LIMIT, cleanClubName, clubNameOk } from './club-name.js'
 import { clockToMinute, localZone, windowMinutes } from './turn-clock.js'
-import { seasonSlider, sliderHeading } from './season-form.js'
+import { ANY_TIME_NOTE, GAME_DAY_NOTE, WINDOW_NOTE, controlHeading, seasonSlider, sliderHeading } from './season-form.js'
 
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
 const FORM_ID = 'open-season-form'
@@ -84,7 +84,7 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
 
     node.append(
       nameLabel,
-      el('p', '', 'OFFICIAL GAME DAYS'),
+      el('p', '', controlHeading('OFFICIAL GAME DAYS', GAME_DAY_NOTE)),
       days,
       sliderField('practice', state.practice),
       sliderField('weeks', state.weeks),
@@ -94,7 +94,7 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
     )
     if (!state.anyTime) {
       node.append(
-        el('p', '', 'DAILY WINDOW'),
+        el('p', '', controlHeading('DAILY WINDOW', WINDOW_NOTE)),
         clockField('start', state.startHour, state.startMinute, state.startSuffix),
         clockField('end', state.endHour, state.endMinute, state.endSuffix),
       )
@@ -115,7 +115,7 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
       show()
     })
     const wrap = el('label', 'tick')
-    wrap.append(el('span', '', 'ANY TIME'), input)
+    wrap.append(el('span', '', controlHeading('ANY TIME', ANY_TIME_NOTE)), input)
     return wrap
   }
 
