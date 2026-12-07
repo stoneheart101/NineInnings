@@ -14,7 +14,7 @@ export function seasonChanges(seasonId) {
     { table: 'recruit_passes', filter: season },
     { table: 'turn_clocks', filter: season },
     { table: 'season_invites', filter: season },
-    { table: 'season_invite_emails', filter: season },
+    { table: 'season_invite_notices', filter: season },
   ]
 }
 

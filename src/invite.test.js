@@ -1,35 +1,27 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  emailOk,
-  inviteCoachLine,
+  INVITE_NOTE,
+  canShareInvite,
+  inviteCopyText,
   inviteShareText,
   inviteUrl,
   peekInvite,
   rememberInvite,
-  splitEmails,
   takeInvite,
 } from './invite.js'
 
-test('an invite splits google accounts and skips a bad address', () => {
-  assert.deepEqual(splitEmails(' Coach@Gmail.com, coach@gmail.com\nPal@club.org; '), [
-    'coach@gmail.com',
-    'pal@club.org',
-  ])
-  assert.equal(emailOk('coach@gmail.com'), true)
-  assert.equal(emailOk('not an email'), false)
-  assert.equal(inviteCoachLine('WEST'), 'WEST')
-  assert.equal(inviteCoachLine(''), 'NO COACH YET')
-})
-
-test('a shared invite names the season and keeps the other accounts off the text', () => {
+test('a shared invite is the link, and a phone can open the share sheet', () => {
   const text = inviteShareText('fall')
-  assert.equal(text, 'JOIN fall ON NINE INNINGS. OPEN THIS WITH THE GOOGLE ACCOUNT YOU WERE INVITED ON.')
+  assert.equal(text, 'JOIN fall ON NINE INNINGS.')
+  assert.equal(INVITE_NOTE, 'ANYONE WITH THIS LINK CAN JOIN.')
   assert.equal(text.includes('@'), false)
-  assert.equal(
-    inviteUrl('abc', 'https://stoneheart101.github.io', '/NineInnings/'),
-    'https://stoneheart101.github.io/NineInnings/#/invite/abc',
-  )
+  const url = inviteUrl('abc', 'https://stoneheart101.github.io', '/NineInnings/')
+  assert.equal(url, 'https://stoneheart101.github.io/NineInnings/#/invite/abc')
+  assert.equal(inviteCopyText('fall', url), `${text} ${url}`)
+  assert.equal(canShareInvite(null), false)
+  assert.equal(canShareInvite({ share() {} }), true)
+  assert.equal(canShareInvite({ share() {}, canShare() { return false } }), false)
 })
 
 test('a sign-in keeps the invite token until it is used', () => {

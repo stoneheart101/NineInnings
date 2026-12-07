@@ -24,6 +24,7 @@ test('a forming coach names a team before anything else', () => {
   assert.equal(rows[0].action, 'name')
   assert.equal(rows[0].label, 'SUBMIT')
   assert.equal(rows[0].waiting, false)
+  assert.equal(rows.some((row) => row.id === 'invite'), false)
   assert.equal(rows[1].note, 'WAITING FOR MORE TEAMS TO JOIN')
   assert.equal(rows[1].waiting, true)
   assert.equal(rows[2].action, '')
@@ -75,12 +76,17 @@ test('a commissioner can start the draft before naming a team', () => {
     teamCount: 2,
     teams: [WEST, EAST],
   })
-  assert.deepEqual(rows.map((row) => row.id), ['name', 'draft', 'pick', 'play'])
+  assert.deepEqual(rows.map((row) => row.id), ['name', 'invite', 'draft', 'pick', 'play'])
   assert.equal(rows[0].label, 'SUBMIT')
-  assert.equal(rows[1].title, 'START THE DRAFT (commissioner)')
-  assert.equal(rows[1].action, 'start')
-  assert.equal(rows[1].label, 'GO')
+  assert.equal(rows[1].title, 'INVITE COACHES (commissioner)')
+  assert.equal(rows[1].note, 'ANYONE WITH THIS LINK CAN JOIN.')
+  assert.equal(rows[1].action, 'invite')
+  assert.equal(rows[1].label, 'INVITE')
   assert.equal(rows[1].waiting, false)
+  assert.equal(rows[2].title, 'START THE DRAFT (commissioner)')
+  assert.equal(rows[2].action, 'start')
+  assert.equal(rows[2].label, 'GO')
+  assert.equal(rows[2].waiting, false)
 })
 
 test('one team leaves the draft waiting on more clubs', () => {
@@ -92,14 +98,16 @@ test('one team leaves the draft waiting on more clubs', () => {
     teamCount: 1,
     teams: [WEST],
   })
-  assert.equal(rows[0].id, 'teams')
-  assert.equal(rows[0].title, 'TEAMS JOINING (coaches)')
-  assert.equal(rows[0].note, 'WAITING FOR MORE TEAMS TO JOIN')
-  assert.equal(rows[0].action, '')
-  assert.equal(rows[0].waiting, true)
+  assert.equal(rows[0].id, 'invite')
+  assert.equal(rows[0].label, 'INVITE')
+  assert.equal(rows[1].id, 'teams')
+  assert.equal(rows[1].title, 'TEAMS JOINING (coaches)')
+  assert.equal(rows[1].note, 'WAITING FOR MORE TEAMS TO JOIN')
   assert.equal(rows[1].action, '')
-  assert.equal(rows[1].title, 'START THE DRAFT (commissioner)')
   assert.equal(rows[1].waiting, true)
+  assert.equal(rows[2].action, '')
+  assert.equal(rows[2].title, 'START THE DRAFT (commissioner)')
+  assert.equal(rows[2].waiting, true)
 })
 
 test('two teams make starting the draft the open step', () => {
@@ -111,10 +119,11 @@ test('two teams make starting the draft the open step', () => {
     teamCount: 2,
     teams: [WEST, EAST],
   })
-  assert.deepEqual(rows.map((row) => row.id), ['draft', 'pick', 'play'])
-  assert.equal(rows[0].action, 'start')
-  assert.equal(rows[0].label, 'GO')
-  assert.equal(rows[0].waiting, false)
+  assert.deepEqual(rows.map((row) => row.id), ['invite', 'draft', 'pick', 'play'])
+  assert.equal(rows[0].action, 'invite')
+  assert.equal(rows[1].action, 'start')
+  assert.equal(rows[1].label, 'GO')
+  assert.equal(rows[1].waiting, false)
 })
 
 test('a coach who is not on the clock still opens the draft', () => {
@@ -128,6 +137,7 @@ test('a coach who is not on the clock still opens the draft', () => {
     draft: { pick_index: 0, order: ['east', 'west'] },
   })
   const pick = rows.find((row) => row.id === 'pick')
+  assert.equal(rows.some((row) => row.id === 'invite'), false)
   assert.equal(pick.title, 'MAKE YOUR PICK (coaches)')
   assert.equal(pick.action, 'pick')
   assert.equal(pick.label, 'NEXT')

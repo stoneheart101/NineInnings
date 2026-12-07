@@ -1,3 +1,5 @@
+import { INVITE_NOTE } from './invite.js'
+
 export function notReadyLine(labels) {
   const names = []
   for (const label of labels || []) {
@@ -20,6 +22,7 @@ const ACTION_LABEL = {
   start: 'GO',
   play: 'GO',
   pick: 'NEXT',
+  invite: 'INVITE',
 }
 
 function picksLeft(draft, teamId) {
@@ -60,6 +63,18 @@ export function setupRows({
   if (!hasTeam && forming) name.action = 'name'
   else if (!hasTeam) name.note = 'TEAMS JOIN WHILE THE SEASON IS FORMING'
   rows.push(name)
+
+  if (forming && commissioner) {
+    rows.push({
+      id: 'invite',
+      title: 'INVITE COACHES',
+      who: 'commissioner',
+      done: false,
+      note: INVITE_NOTE,
+      action: 'invite',
+      ready: false,
+    })
+  }
 
   rows.push({
     id: 'teams',

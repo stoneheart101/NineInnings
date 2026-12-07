@@ -1,24 +1,8 @@
-const EMAIL = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/
-
-export function splitEmails(value) {
-  const seen = new Set()
-  const emails = []
-  for (const part of String(value || '').split(/[\s,;]+/)) {
-    const email = part.trim().toLowerCase()
-    if (!email || seen.has(email)) continue
-    seen.add(email)
-    emails.push(email)
-  }
-  return emails
-}
-
-export function emailOk(value) {
-  return EMAIL.test(String(value || '').trim().toLowerCase())
-}
+export const INVITE_NOTE = 'ANYONE WITH THIS LINK CAN JOIN.'
 
 export function inviteShareText(seasonName) {
   const name = String(seasonName || '').trim() || 'A SEASON'
-  return `JOIN ${name} ON NINE INNINGS. OPEN THIS WITH THE GOOGLE ACCOUNT YOU WERE INVITED ON.`
+  return `JOIN ${name} ON NINE INNINGS.`
 }
 
 export function inviteUrl(token, origin, base) {
@@ -27,9 +11,19 @@ export function inviteUrl(token, origin, base) {
   return root.href
 }
 
-export function inviteCoachLine(coachName) {
-  const name = String(coachName || '').trim()
-  return name || 'NO COACH YET'
+export function inviteCopyText(seasonName, url) {
+  return `${inviteShareText(seasonName)} ${String(url || '').trim()}`.trim()
+}
+
+export function canShareInvite(nav) {
+  const box = nav || (typeof navigator === 'undefined' ? null : navigator)
+  if (!box || typeof box.share !== 'function') return false
+  if (typeof box.canShare !== 'function') return true
+  try {
+    return box.canShare({ title: 'NINE INNINGS', text: inviteShareText(''), url: 'https://stoneheart101.github.io/' }) !== false
+  } catch {
+    return true
+  }
 }
 
 export const INVITE_KEY = 'nine-invite'
@@ -52,26 +46,6 @@ export function takeInvite(storage) {
   return token
 }
 
-export function invitePack(tokenRow, emailRows, nameRows, error) {
-  if (error) return { token: '', emails: [], names: {}, error: String(error) }
-  const emails = []
-  for (const row of emailRows || []) {
-    const email = String(row?.email || '').trim().toLowerCase()
-    if (email) emails.push(email)
-  }
-  const names = {}
-  for (const row of nameRows || []) {
-    const email = String(row?.email || '').trim().toLowerCase()
-    if (email) names[email] = String(row?.coach_name || '').trim()
-  }
-  return {
-    token: String(tokenRow?.token || '').trim().toLowerCase(),
-    emails,
-    names,
-    error: '',
-  }
-}
-
 function el(tag, className, text) {
   const node = document.createElement(tag)
   if (className) node.className = className
@@ -80,11 +54,7 @@ function el(tag, className, text) {
 }
 
 export function renderInviteCard({
-  seasonName = '',
   token = '',
-  emails = [],
-  names = {},
-  draft = '',
   error = '',
   notice = '',
   busy = false,
@@ -92,9 +62,6 @@ export function renderInviteCard({
   canShare = false,
   origin = '',
   base = '/',
-  onDraft,
-  onAdd,
-  onRemove,
   onCopy,
   onShare,
   onAskRevoke,
@@ -121,45 +88,8 @@ export function renderInviteCard({
   }
   if (actions.childNodes.length) head.append(actions)
   card.append(head)
-  card.append(el('p', '', 'AN INVITE WORKS ONLY FOR THE GOOGLE ACCOUNTS YOU ADD. SEND THE LINK YOURSELF.'))
-  if (token) {
-    card.append(el('p', 'invite-url', inviteUrl(token, origin, base)))
-  }
-
-  const form = document.createElement('form')
-  form.className = 'invite-add'
-  form.addEventListener('submit', (event) => {
-    event.preventDefault()
-    if (busy) return
-    onAdd?.(input.value)
-  })
-  const input = document.createElement('input')
-  input.name = 'google-accounts'
-  input.autocomplete = 'off'
-  input.spellcheck = false
-  input.value = draft
-  input.disabled = busy
-  input.addEventListener('input', () => onDraft?.(input.value))
-  const label = el('label')
-  label.append(el('span', '', 'GOOGLE ACCOUNTS'), input)
-  const add = el('button', '', 'ADD')
-  add.type = 'submit'
-  add.disabled = busy
-  form.append(label, add)
-  card.append(form)
-
-  const list = el('div', 'invite-list')
-  for (const email of emails) {
-    const row = el('div', 'invite-row')
-    row.append(el('span', 'invite-email', email), el('span', 'invite-coach', inviteCoachLine(names[email])))
-    const remove = el('button', 'edge', 'REMOVE')
-    remove.type = 'button'
-    remove.disabled = busy
-    remove.addEventListener('click', () => onRemove?.(email))
-    row.append(remove)
-    list.append(row)
-  }
-  if (list.childNodes.length) card.append(list)
+  card.append(el('p', '', INVITE_NOTE))
+  if (token) card.append(el('p', 'invite-url', inviteUrl(token, origin, base)))
   if (notice) card.append(el('p', '', notice))
   if (error) card.append(el('p', 'alert', error))
   if (busy) card.append(el('p', 'why', 'THE INVITE IS IN PROGRESS'))
