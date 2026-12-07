@@ -1,3 +1,13 @@
+export function notReadyLine(labels) {
+  const names = []
+  for (const label of labels || []) {
+    const name = String(label || '').trim()
+    if (name) names.push(name)
+  }
+  if (!names.length) return ''
+  return `NOT READY: ${names.join(', ')}`
+}
+
 export function draftComplete(draft) {
   if (!draft) return false
   const order = Array.isArray(draft.order) ? draft.order : []
@@ -28,6 +38,7 @@ export function setupRows({
   teamCount = 0,
   draft = null,
   startError = '',
+  pending = [],
 } = {}) {
   const active = status === 'active' || status === 'completed'
   const forming = status === 'forming'
@@ -70,6 +81,11 @@ export function setupRows({
     ready: false,
   }
   if (forming && commissioner && teamCount >= 2) draftRow.action = 'start'
+  const gap = commissioner && forming ? notReadyLine(pending) : ''
+  if (gap && teamCount < 2) {
+    rows[rows.length - 1].pending = gap
+  }
+  if (gap && teamCount >= 2) draftRow.pending = gap
   rows.push(draftRow)
 
   const pick = {
@@ -114,6 +130,7 @@ export function setupRows({
     id: row.id,
     title: `${row.title} (${row.who})`,
     note: row.note,
+    pending: row.pending || '',
     action: row.action,
     label: ACTION_LABEL[row.action] || '',
     waiting: !row.action && !row.ready,

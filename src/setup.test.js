@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { draftComplete, setupRows, shouldAutoStart } from './setup.js'
+import { draftComplete, notReadyLine, setupRows, shouldAutoStart } from './setup.js'
 
 const WEST = { id: 'west', name: 'WEST SIDE' }
 const EAST = { id: 'east', name: 'EAST SIDE' }
@@ -32,6 +32,39 @@ test('a forming coach names a team before anything else', () => {
   assert.equal(rows[3].action, '')
   assert.equal(rows[4].note, 'WAITING ON THE DRAFT')
   assert.equal(rows[4].waiting, true)
+})
+
+test('the commissioner sees who has not named a team on the open step', () => {
+  assert.equal(notReadyLine([' ADA ', '', 'SAM@CLUB.ORG']), 'NOT READY: ADA, SAM@CLUB.ORG')
+  assert.equal(notReadyLine([]), '')
+  const waiting = setupRows({
+    status: 'forming',
+    commissioner: true,
+    hasTeam: true,
+    teamId: 'west',
+    teamCount: 1,
+    pending: ['ADA LOPEZ', 'SAM@CLUB.ORG'],
+  })
+  assert.equal(waiting.find((row) => row.id === 'teams').pending, 'NOT READY: ADA LOPEZ, SAM@CLUB.ORG')
+  assert.equal(waiting.find((row) => row.id === 'draft').pending, '')
+  const starting = setupRows({
+    status: 'forming',
+    commissioner: true,
+    hasTeam: false,
+    teamCount: 2,
+    pending: ['YOU', 'SAM@CLUB.ORG'],
+  })
+  assert.equal(starting.find((row) => row.id === 'teams'), undefined)
+  assert.equal(starting.find((row) => row.id === 'draft').pending, 'NOT READY: YOU, SAM@CLUB.ORG')
+  assert.equal(starting.find((row) => row.id === 'draft').action, 'start')
+  const guest = setupRows({
+    status: 'forming',
+    commissioner: false,
+    hasTeam: true,
+    teamCount: 1,
+    pending: ['ADA LOPEZ'],
+  })
+  assert.equal(guest.find((row) => row.id === 'teams').pending, '')
 })
 
 test('a commissioner can start the draft before naming a team', () => {

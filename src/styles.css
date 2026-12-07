@@ -588,6 +588,15 @@ input:focus-visible {
   flex: none;
 }
 
+.open-season button.advanced {
+  display: block;
+  margin: 8px 0 4px;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
 .open-season label.tick {
   align-items: center;
   width: 100%;
@@ -1901,7 +1910,8 @@ button.team-mark {
   }
 
   .days label,
-  .open-season label.tick {
+  .open-season label.tick,
+  .open-season button.advanced {
     min-height: 44px;
     align-items: center;
   }

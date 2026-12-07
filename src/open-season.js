@@ -39,6 +39,7 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
     endMinute: '00',
     endSuffix: 'PM',
     turnHours: seasonSlider('turn-hours').value,
+    advanced: false,
   }
 
   function show() {
@@ -86,22 +87,38 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
       nameLabel,
       el('p', '', controlHeading('OFFICIAL GAME DAYS', GAME_DAY_NOTE)),
       days,
-      sliderField('practice', state.practice),
-      sliderField('weeks', state.weeks),
-      sliderField('rounds', state.rounds),
-      sliderField('turn-hours', state.turnHours),
-      anyTimeField(),
+      advancedToggle(),
     )
-    if (!state.anyTime) {
+    if (state.advanced) {
       node.append(
-        el('p', '', controlHeading('DAILY WINDOW', WINDOW_NOTE)),
-        clockField('start', state.startHour, state.startMinute, state.startSuffix),
-        clockField('end', state.endHour, state.endMinute, state.endSuffix),
+        sliderField('practice', state.practice),
+        sliderField('weeks', state.weeks),
+        sliderField('rounds', state.rounds),
+        sliderField('turn-hours', state.turnHours),
+        anyTimeField(),
       )
+      if (!state.anyTime) {
+        node.append(
+          el('p', '', controlHeading('DAILY WINDOW', WINDOW_NOTE)),
+          clockField('start', state.startHour, state.startMinute, state.startSuffix),
+          clockField('end', state.endHour, state.endMinute, state.endSuffix),
+        )
+      }
     }
     if (state.error) node.append(el('p', 'alert', state.error))
     node.addEventListener('submit', onSubmit)
     return node
+  }
+
+  function advancedToggle() {
+    const button = el('button', 'advanced', 'ADVANCED...')
+    button.type = 'button'
+    button.addEventListener('click', () => {
+      keepForm()
+      state.advanced = !state.advanced
+      show()
+    })
+    return button
   }
 
   function anyTimeField() {
@@ -170,10 +187,13 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
     const data = new FormData(form)
     state.name = String(data.get('season-name') || '')
     state.days = data.getAll('day').map(Number)
+    if (!data.has('practice')) return
     state.practice = String(data.get('practice') || '')
     state.weeks = String(data.get('weeks') || '')
     state.rounds = String(data.get('rounds') || '')
     state.turnHours = String(data.get('turn-hours') || '')
+    state.anyTime = data.get('any-time') === 'on'
+    if (state.anyTime) return
     state.startHour = String(data.get('start-hour') || state.startHour)
     state.startMinute = String(data.get('start-minute') || state.startMinute)
     state.startSuffix = String(data.get('start-suffix') || state.startSuffix)
@@ -218,26 +238,41 @@ export function openSeasonPopup({ onOpened, onBack } = {}) {
     const weeksSpec = seasonSlider('weeks')
     const roundsSpec = seasonSlider('rounds')
     const turnSpec = seasonSlider('turn-hours')
-    const practice = whole(String(data.get('practice') || ''), practiceSpec.min, practiceSpec.max)
-    const weeks = whole(String(data.get('weeks') || ''), weeksSpec.min, weeksSpec.max)
-    const rounds = whole(String(data.get('rounds') || ''), roundsSpec.min, roundsSpec.max)
-    const anyTime = data.get('any-time') === 'on'
-    const turnHours = whole(String(data.get('turn-hours') || ''), turnSpec.min, turnSpec.max)
-    const startMinute = clockToMinute(data.get('start-hour'), data.get('start-minute'), data.get('start-suffix'))
-    const endMinute = clockToMinute(data.get('end-hour'), data.get('end-minute'), data.get('end-suffix'))
+    const advanced = data.has('practice')
+    const practiceRaw = advanced ? String(data.get('practice') || '') : state.practice
+    const weeksRaw = advanced ? String(data.get('weeks') || '') : state.weeks
+    const roundsRaw = advanced ? String(data.get('rounds') || '') : state.rounds
+    const turnRaw = advanced ? String(data.get('turn-hours') || '') : state.turnHours
+    const practice = whole(practiceRaw, practiceSpec.min, practiceSpec.max)
+    const weeks = whole(weeksRaw, weeksSpec.min, weeksSpec.max)
+    const rounds = whole(roundsRaw, roundsSpec.min, roundsSpec.max)
+    const anyTime = advanced ? data.get('any-time') === 'on' : state.anyTime
+    const turnHours = whole(turnRaw, turnSpec.min, turnSpec.max)
+    const startMinute = clockToMinute(
+      advanced && !anyTime ? data.get('start-hour') : state.startHour,
+      advanced && !anyTime ? data.get('start-minute') : state.startMinute,
+      advanced && !anyTime ? data.get('start-suffix') : state.startSuffix,
+    )
+    const endMinute = clockToMinute(
+      advanced && !anyTime ? data.get('end-hour') : state.endHour,
+      advanced && !anyTime ? data.get('end-minute') : state.endMinute,
+      advanced && !anyTime ? data.get('end-suffix') : state.endSuffix,
+    )
     state.name = seasonName
     state.days = officialWeekdays
-    state.practice = String(data.get('practice') || '')
-    state.weeks = String(data.get('weeks') || '')
-    state.rounds = String(data.get('rounds') || '')
+    state.practice = practiceRaw
+    state.weeks = weeksRaw
+    state.rounds = roundsRaw
     state.anyTime = anyTime
-    state.turnHours = String(data.get('turn-hours') || '')
-    state.startHour = String(data.get('start-hour') || state.startHour)
-    state.startMinute = String(data.get('start-minute') || state.startMinute)
-    state.startSuffix = String(data.get('start-suffix') || state.startSuffix)
-    state.endHour = String(data.get('end-hour') || state.endHour)
-    state.endMinute = String(data.get('end-minute') || state.endMinute)
-    state.endSuffix = String(data.get('end-suffix') || state.endSuffix)
+    state.turnHours = turnRaw
+    if (advanced && !anyTime) {
+      state.startHour = String(data.get('start-hour') || state.startHour)
+      state.startMinute = String(data.get('start-minute') || state.startMinute)
+      state.startSuffix = String(data.get('start-suffix') || state.startSuffix)
+      state.endHour = String(data.get('end-hour') || state.endHour)
+      state.endMinute = String(data.get('end-minute') || state.endMinute)
+      state.endSuffix = String(data.get('end-suffix') || state.endSuffix)
+    }
     if (!clubNameOk(seasonName)) {
       state.error = CLUB_NAME_ERROR
       show()

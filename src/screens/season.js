@@ -173,6 +173,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     inviteDraft: '',
     inviteBusy: false,
     inviteRevoke: false,
+    unready: [],
     confirmDelete: false,
     deleteTyped: '',
     deleteError: '',
@@ -645,6 +646,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
       teamCount: state.teams.length,
       draft: state.draftFailed ? null : state.draft,
       startError: season.start_error || state.playError || '',
+      pending: state.unready,
     })
     if (!rows.length) return null
     const wrap = el('div', 'played-list setup-list')
@@ -685,6 +687,7 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     if (actions.childNodes.length) head.append(actions)
     card.append(head)
     if (row.note) card.append(el('p', '', row.note))
+    if (row.pending) card.append(el('p', '', row.pending))
     if (naming) {
       const name = document.createElement('input')
       name.name = 'team-name'
@@ -2257,6 +2260,15 @@ export function renderSeason(host, { seasonId, section, onOpenDraft, onOpenGame,
     if (mine !== pull || host.dataset.paint !== token || !host.isConnected) return
     await reloadInvites(mine)
     if (mine !== pull || host.dataset.paint !== token || !host.isConnected) return
+    state.unready = []
+    const openSeason = state.season
+    if (openSeason && openSeason.status === 'forming' && openSeason.commissioner_id === state.userId) {
+      const gaps = await supabase.rpc('unready_coaches', { season_id: seasonId })
+      if (mine !== pull || host.dataset.paint !== token || !host.isConnected) return
+      if (!gaps.error) {
+        state.unready = (gaps.data || []).map((row) => String(row.label || '').trim()).filter(Boolean)
+      }
+    }
     state.loaded = true
     await maybeOpenBoard()
     if (mine !== pull || host.dataset.paint !== token || !host.isConnected) return
